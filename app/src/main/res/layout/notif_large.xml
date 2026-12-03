@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPEC §13.2: the expanded notification = the large widget (widget_large.xml, same ids) without
+     background and logo (Android draws the app icon beside it), all text 14 sp, button icons 10 % smaller -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+        <LinearLayout android:id="@+id/texts" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:orientation="vertical">
+            <TextView android:id="@+id/tvGenre" style="@style/NotifText" />
+            <TextView android:id="@+id/tvArtist" style="@style/NotifText" />
+            <TextView android:id="@+id/tvTrackTitle" style="@style/NotifText" android:textStyle="bold" />
+            <TextView android:id="@+id/tvYearAlbum" style="@style/NotifText" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/stats" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="end">
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_gravity="end">
+                <ImageView android:id="@+id/imageWaketime" android:visibility="gone" android:layout_width="25dp" android:layout_height="25dp" android:src="@drawable/alarm" />
+                <ImageView android:id="@+id/imageBedtime" android:visibility="gone" android:layout_width="25dp" android:layout_height="25dp" android:src="@drawable/lullaby" />
+                <ImageView android:id="@+id/imageTracka" android:visibility="gone" android:layout_width="25dp" android:layout_height="25dp" android:src="@drawable/trackaoff" />
+            </LinearLayout>
+            <TextView android:id="@+id/tvDuration" style="@style/NotifTextSmall" />
+            <TextView android:id="@+id/tvLd" style="@style/NotifTextSmall" />
+            <TextView android:id="@+id/tvPd" style="@style/NotifTextSmall" />
+            <TextView android:id="@+id/tvPc" style="@style/NotifTextSmall" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="60dp" android:orientation="horizontal">
+        <ImageButton android:id="@+id/bttnPrev" android:layout_width="0dp" android:layout_weight="1" android:layout_height="60dp"
+            android:background="@android:color/transparent" android:scaleType="fitCenter" android:padding="10dp" android:src="@drawable/prev" />
+        <ImageButton android:id="@+id/bttnPlayPause" android:layout_width="0dp" android:layout_weight="1" android:layout_height="60dp"
+            android:background="@android:color/transparent" android:scaleType="fitCenter" android:padding="10dp" android:src="@drawable/play" />
+        <ImageButton android:id="@+id/bttnNext" android:layout_width="0dp" android:layout_weight="1" android:layout_height="60dp"
+            android:background="@android:color/transparent" android:scaleType="fitCenter" android:padding="10dp" android:src="@drawable/next" />
+    </LinearLayout>
+</LinearLayout>

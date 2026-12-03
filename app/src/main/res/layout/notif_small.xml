@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPEC §13.2: the collapsed notification = the small widget (widget_small.xml, same ids) without the
+     logo (Android draws the app icon beside it), sized to the height Android leaves a collapsed notification -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="horizontal" android:gravity="center_vertical">
+    <LinearLayout android:id="@+id/texts" android:layout_width="0dp" android:layout_weight="1"
+        android:layout_height="wrap_content" android:orientation="vertical">
+        <TextView android:id="@+id/tvGenre" style="@style/NotifText" />
+        <TextView android:id="@+id/tvArtist" style="@style/NotifText" />
+        <TextView android:id="@+id/tvTrackTitle" style="@style/NotifText" android:textStyle="bold" />
+    </LinearLayout>
+    <ImageView android:id="@+id/imageWaketime" android:visibility="gone" android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/alarm" />
+    <ImageView android:id="@+id/imageBedtime" android:visibility="gone" android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/lullaby" />
+    <ImageView android:id="@+id/imageTracka" android:visibility="gone" android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/trackaoff" />
+    <ImageButton android:id="@+id/bttnPlayPause" android:layout_width="48dp" android:layout_height="48dp"
+        android:background="@android:color/transparent" android:scaleType="fitCenter" android:padding="8dp" android:src="@drawable/play" />
+    <ImageButton android:id="@+id/bttnNext" android:layout_width="48dp" android:layout_height="48dp"
+        android:background="@android:color/transparent" android:scaleType="fitCenter" android:padding="8dp" android:src="@drawable/next" />
+</LinearLayout>

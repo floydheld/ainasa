@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- only defaults for the layouts: widget and notification are coloured at runtime from the
+         "widget and notification" colour preset (SPEC §14.1a; these are the "dark" preset's) -->
+    <color name="prime">#FFB4B4B4</color>
+    <color name="widget_bg">#FF262626</color>
+</resources>
