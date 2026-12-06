@@ -88,7 +88,7 @@ Naming used in enasa (kept as internal vocabulary, useful when reading old code 
 
 - Language Kotlin; UI Jetpack Compose (Material 3 components styled per §14.1); playback Media3; database Room over SQLite; settings DataStore (Preferences); concurrency coroutines/Flow.
 - `minSdk` 31 (Android 12), as [2026]. `targetSdk`: see §12.6 — some Bluetooth functions only work for apps targeting API ≤ 32; the choice must be made after the device test described there.
-- Application id `com.ainasa`. App label `ainasa`. The app is sideloaded (not distributed through a store); it may therefore use the all-files permission freely.
+- Application id `io.github.floydheld.ainasa` [2026-12-06; the builds before 1.0 were `com.ainasa`, signed with another key, so 1.0 installs beside them and takes their data by a full backup, §15.0]; code package `com.ainasa`. App label `ainasa`. The app is sideloaded (not distributed through a store); it may therefore use the all-files permission freely.
 - Portrait only for all screens [2026]. [NEW] Configuration changes and process death must not lose state or crash (see 2.3).
 - All user-visible text in English, lower case as given.
 

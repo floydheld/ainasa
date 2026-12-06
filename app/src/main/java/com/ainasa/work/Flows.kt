@@ -1,5 +1,6 @@
 package com.ainasa.work
 
+import com.ainasa.BuildConfig
 import com.ainasa.playback.PlayerCore
 import android.content.Intent
 import android.net.Uri
@@ -305,7 +306,7 @@ class Flows(private val core: PlayerCore) {
         startActivity(Intent.createChooser(i, "share song(s) with a friend"))
     }
 
-    fun uriFor(m: Mp3): Uri = FileProvider.getUriForFile(g.ctx, "com.ainasa.files", File(m.fullPath))
+    fun uriFor(m: Mp3): Uri = FileProvider.getUriForFile(g.ctx, BuildConfig.APPLICATION_ID + ".files", File(m.fullPath))
 
     private fun shareFiles(files: List<Mp3>) {
         val i = if (files.size == 1) Intent(Intent.ACTION_SEND).setType(TagIO.mimeType(files[0].filename)).putExtra(Intent.EXTRA_STREAM, uriFor(files[0]))

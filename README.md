@@ -25,3 +25,7 @@ The APKs are signed with the app's own key, SHA-256 fingerprint:
 `./gradlew assembleRelease` builds an unsigned APK, `./gradlew assembleDebug` one signed with your debug key. `./gradlew test` runs the unit tests.
 
 Releases: `./release.sh` (tags the version, checks the APK's version and key, makes the GitHub release).
+
+## Licence
+
+[GPL-3.0](LICENSE).

@@ -27,7 +27,8 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.ainasa"
+        // since 1.0 (2026-12-06): installs beside the builds of the old key, which were com.ainasa
+        applicationId = "io.github.floydheld.ainasa"
         minSdk = 31
         // newest SDK: the phone's Play Protect blocks installing apps that target old versions.
         // Consequence (SPEC §12.6): BluetoothAdapter.enable()/disable() and a2dp.connect are not allowed,
