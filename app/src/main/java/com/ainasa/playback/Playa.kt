@@ -647,6 +647,9 @@ class Playa(private val core: PlayerCore) {
 
     private var saveJob: Job? = null
 
+    /** off while a full restore puts another queue in place (SPEC §15.0) */
+    var persist = true
+
     fun saveSoon() {
         if (!core.ready.value) return
         saveJob?.cancel()
@@ -657,6 +660,7 @@ class Playa(private val core: PlayerCore) {
     }
 
     fun save() {
+        if (!persist) return
         val s = Saved(entries.map { it.id }, entries.map { it.origin }, current, tracker.save())
         g.settings.set(Settings.K.Queue, json.encodeToString(Saved.serializer(), s))
     }

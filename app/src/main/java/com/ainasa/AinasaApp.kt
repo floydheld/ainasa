@@ -109,6 +109,14 @@ class AppGraph(val ctx: Context) {
 
     fun hasFileAccess() = Environment.isExternalStorageManager()
 
+    /** ainasa starts again in a new process, which reads everything anew (after a full restore, SPEC §15.0) */
+    fun restart() {
+        val i = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName) ?: return
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        ctx.startActivity(i)
+        Runtime.getRuntime().exit(0)
+    }
+
     fun toast(text: String) {
         main.post { Toast.makeText(ctx, text, Toast.LENGTH_SHORT).show() }
     }

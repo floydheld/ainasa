@@ -1235,6 +1235,7 @@ Choices dialog `"menu"`:
 | `"treat similar songs"` | §9.9 |
 | `"stats"` | §14.15 |
 | `"sleep statistics"` [NEW, D-7] | §11.9 |
+| `"backup and restore"` [2026-12-06] | §15.0 |
 | `"show log"` [NEW name] | §14.20 — in enasa this screen hides behind `"manage webserver"`; that entry returns with D-4 |
 
 ### 14.5 Picker (enasa: Picka)
@@ -1461,6 +1462,15 @@ Full screen: the content of today's log file in small text (9 sp), scrolled to t
 ## 15. Backup, export, import
 
 All exports go to the **backup folder** (setting; if unset: message `"where to?"` / `"please select a backup folder first"`, for imports `"where from?"`). File names start with a timestamp `yyyy-MM-dd_HH.mm_`. Imports list matching files found recursively in the backup folder (sorted by name) in a choices dialog `"select a backup"` (database files: `"select a db backup"`); nothing found → `"error"` / `"no backups found in backup folder"`.
+
+### 15.0 Full backup [2026-12-06, owner: "a neat complete backup and restore for easy reinstallation"]
+
+Menu entry `"backup and restore"` (before `"show log"`): choices `"back up everything"`, `"restore everything"`, `"select backup folder"`, message `"backup folder:\n<path>"` or `"no backup folder selected"`.
+
+- `"back up everything"` (asks for the backup folder first if none is set): one file `yyyy-MM-dd HHmmss_ainasa_backup.zip` with `info.txt` (`ainasa backup`, `made on <yyyy-MM-dd HH:mm> by ainasa <version>`, the number of folders, songs, files, play events, mixes, Bluetooth devices, nights, settings), `settings.json` (every setting of §6 with its type: `{"format": 1, "settings": {"<key>": {"int|long|boolean|float|double|string|strings": <value>}}}`, so the queue, the track position and the colours too) and `ainasalib.db` (the consistent copy of §15.1). Written as `….part` and renamed when complete; message `"ok"` / `"done\n<path>"`.
+- `"restore everything"`: needs file access; without a backup folder (a new installation) it asks for the folder with the backups first. Lists the `*_ainasa_backup.zip` in it, newest first; polar `"restore everything?"` / `"this replaces the library, the play history, mixes, bluetooth devices, the sleep log and all settings, then ainasa starts again.\n\nthe backup: <made on …>\n<counts>"`, buttons `"restore"` | `"cancel"`. Then: stop playback; unless the library is empty, a full backup of the current state `…_before_restore_ainasa_backup.zip`; the database as in §15.1; the settings replaced, except the bedtime state, the backup folder and whether the battery question was asked; message `"restored"` / `"ainasa starts again now. permissions and the home screen widget are not part of a backup: allow and add them again if they are missing."`; on ok ainasa restarts its process, so that queue, tracker, colours and devices are read anew. While it runs the old queue is not saved over the restored one.
+- An empty library (no folders, file access granted) shows a banner on the main screen, like the file-access one: `"the library is empty"` / `"tap here to restore a backup of ainasa (menu → backup and restore), or add your music in menu → manage folders."`; tapping it starts `"restore everything"`.
+- Not in a backup: the music files (they are in the library folders), permissions, the widget, the log files.
 
 ### 15.1 Database file
 

@@ -4,6 +4,9 @@ import android.content.Context
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -40,6 +43,30 @@ class Settings(ctx: Context, private val scope: CoroutineScope) {
     }
 
     fun <T> set(k: Preferences.Key<T>, v: T?) = edit { if (v == null) it.remove(k) else it[k] = v }
+
+    /** all settings by name (full backup, SPEC §15.0) */
+    fun all(): Map<String, Any> = _prefs.value.asMap().mapKeys { it.key.name }
+
+    /** replaces all settings except [keep] with [values], written before it returns (full restore, SPEC §15.0) */
+    suspend fun replaceAll(values: Map<String, Any>, keep: Set<String>) {
+        val p = ds.edit { m ->
+            for (k in m.asMap().keys.toList()) if (k.name !in keep) m.remove(k)
+            for ((name, v) in values) {
+                if (name in keep) continue
+                @Suppress("UNCHECKED_CAST")
+                when (v) {
+                    is Boolean -> m[booleanPreferencesKey(name)] = v
+                    is Int -> m[intPreferencesKey(name)] = v
+                    is Long -> m[longPreferencesKey(name)] = v
+                    is Float -> m[floatPreferencesKey(name)] = v
+                    is Double -> m[doublePreferencesKey(name)] = v
+                    is String -> m[stringPreferencesKey(name)] = v
+                    is Set<*> -> m[stringSetPreferencesKey(name)] = v as Set<String>
+                }
+            }
+        }
+        _prefs.value = p
+    }
 
     // user settings (SPEC §6.1)
     val playEventLimit get() = get(K.PlayEventLimit, 84)

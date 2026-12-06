@@ -481,6 +481,13 @@ class Store(private var dbProvider: () -> AinasaDb, private val limit: () -> Int
         n
     }
 
+    /** what the database holds, for the full backup's info (SPEC §15.0) */
+    suspend fun counts(): List<Pair<String, Int>> = read {
+        listOf("folders" to "Folders", "songs" to "Songs", "files" to "Files", "play events" to "Playevents", "mixes" to "Mixes",
+            "bluetooth devices" to "BtDevices", "nights" to "SleepLog")
+            .map { (what, table) -> what to q("SELECT COUNT(*) FROM $table").use { it.moveToFirst(); it.getInt(0) } }
+    }
+
     /** consistent copy of the database (SPEC §15.1) */
     suspend fun backupTo(path: String) = withContext(Dispatchers.IO) {
         mutex.withLock {

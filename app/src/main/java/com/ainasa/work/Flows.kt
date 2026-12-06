@@ -87,7 +87,7 @@ class Flows(private val core: PlayerCore) {
         val entries = listOf(
             Choice("preferences"), Choice("manage folders"), Choice("manage mixes"), Choice("manage bluetooth devices"),
             Choice("start/stop bedtime", suffix = { "(state: $state)" to emptyList() }),
-            Choice("treat similar songs"), Choice("stats"), Choice("sleep statistics"), Choice("show log"),
+            Choice("treat similar songs"), Choice("stats"), Choice("sleep statistics"), Choice("backup and restore"), Choice("show log"),
         )
         when (ui.choose("menu", null, entries)) {
             0 -> ui.open("preferences") { PreferencesScreen() }
@@ -98,7 +98,19 @@ class Flows(private val core: PlayerCore) {
             5 -> treatSimilar()
             6 -> ui.open("stats") { StatsScreen() }
             7 -> ui.open("sleepstats") { SleepStatsScreen() }
-            8 -> ui.open("log") { LogViewerScreen() }
+            8 -> backupMenu()
+            9 -> ui.open("log") { LogViewerScreen() }
+        }
+    }
+
+    /** SPEC §15.0 */
+    private suspend fun backupMenu() {
+        val b = core.backups
+        val where = g.settings.backupFolder?.let { "backup folder:\n$it" } ?: "no backup folder selected"
+        when (ui.choose("backup and restore", where, listOf(Choice("back up everything"), Choice("restore everything"), Choice("select backup folder")))) {
+            0 -> b.backupAll()
+            1 -> b.restoreAll()
+            2 -> b.selectBackupFolderS()
         }
     }
 

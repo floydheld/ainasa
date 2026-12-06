@@ -184,6 +184,16 @@ class MainActivity : ComponentActivity() {
                         Txt("ainasa reads, tags, moves and deletes your music files by path. tap here to allow access to all files.", 14.sp, maxLines = 4)
                     }
                 }
+                // a new installation: restoring a full backup is one tap away (SPEC §15.0)
+                val lib by g.store.lib.collectAsState()
+                val loaded by g.libLoaded.collectAsState()
+                if (hasFiles && loaded && lib.folders.isEmpty()) {
+                    val core = LocalCore.current
+                    Column(Modifier.fillMaxWidth().background(p.header).clickable { core.backups.restoreAll() }.padding(8.dp)) {
+                        Txt("the library is empty", 17.sp, p.warn, bold = true)
+                        Txt("tap here to restore a backup of ainasa (menu → backup and restore), or add your music in menu → manage folders.", 14.sp, maxLines = 4)
+                    }
+                }
                 MainScreen(Modifier.weight(1f))
             }
             val overlays = g.ui.overlays

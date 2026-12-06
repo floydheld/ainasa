@@ -1,6 +1,7 @@
 package com.ainasa.work
 
 
+import com.ainasa.BuildConfig
 import com.ainasa.playback.PlayerCore
 import com.ainasa.data.AinasaDb
 import com.ainasa.data.EnasaUpgrade
@@ -8,6 +9,7 @@ import com.ainasa.data.Settings
 import com.ainasa.domain.BtDevice
 import com.ainasa.domain.Folder
 import com.ainasa.domain.Fmt
+import com.ainasa.domain.FullBackup
 import com.ainasa.domain.LibTxt
 import com.ainasa.domain.MixDef
 import com.ainasa.domain.SleepStats
@@ -20,6 +22,9 @@ import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 
 /** SPEC §9.2 folders and §15 backup, export, import */
 class Backups(private val core: PlayerCore) {
@@ -138,8 +143,11 @@ class Backups(private val core: PlayerCore) {
         return d
     }
 
-    private suspend fun chooseBackup(dir: File, header: String, match: (String) -> Boolean): File? {
-        val files = io { dir.walkTopDown().maxDepth(4).filter { it.isFile && match(it.name) }.sortedBy { it.name }.toList() }
+    private suspend fun chooseBackup(dir: File, header: String, newestFirst: Boolean = false, match: (String) -> Boolean): File? {
+        val files = io {
+            val l = dir.walkTopDown().maxDepth(4).filter { it.isFile && match(it.name) }.sortedBy { it.name }.toList()
+            if (newestFirst) l.reversed() else l
+        }
         if (files.isEmpty()) {
             ui.message("error", "no backups found in backup folder"); return null
         }
@@ -153,7 +161,7 @@ class Backups(private val core: PlayerCore) {
 
     fun backupDatabase() = ui.launch {
         val d = backupDir(false) ?: return@launch
-        val f = File(d, DateTimeFormatter.ofPattern("yyyy-MM-dd HHmmss").format(Instant.now().atZone(ZoneId.systemDefault())) + "_ainasalib.db")
+        val f = File(d, now() + "_ainasalib.db")
         store.backupTo(f.path)
         g.log.info("database backed up to ${f.path}")
         ui.message("ok", "done\n${f.path}")
@@ -162,7 +170,7 @@ class Backups(private val core: PlayerCore) {
     /** automatic backup before destructive bulk operations (SPEC §19) */
     private suspend fun autoBackup(tag: String): File? {
         val b = g.settings.backupFolder ?: g.ctx.filesDir.path
-        val f = File(b, DateTimeFormatter.ofPattern("yyyy-MM-dd HHmmss").format(Instant.now().atZone(ZoneId.systemDefault())) + "_${tag}_ainasalib.db")
+        val f = File(b, now() + "_${tag}_ainasalib.db")
         return try {
             f.parentFile?.mkdirs()
             store.backupTo(f.path); f
@@ -181,8 +189,30 @@ class Backups(private val core: PlayerCore) {
         var report = ""
         try {
             autoBackup("before_restore")
-            val ctx = g.ctx
-            val tmpName = "restore_tmp.db"
+            report = replaceDatabase(f)
+            g.log.info("database restored from ${f.path}\n$report")
+        } catch (e: Exception) {
+            g.log.severe("restore failed: ${e.message}", e)
+            pr.close()
+            ui.message("error", "restore failed\n${e.message}")
+            return@launch
+        } finally {
+            pr.close()
+            playa.endBlock()
+        }
+        ui.message("ok", "done" + if (report.isNotEmpty()) "\n\n$report" else "")
+    }
+
+    /**
+     * puts the database file [f] (ainasa's, or enasa's, which is upgraded) in place of the current
+     * one; the caller has blocked playback. Returns the upgrade report. On an error the current
+     * database stays.
+     */
+    private suspend fun replaceDatabase(f: File): String {
+        val ctx = g.ctx
+        val tmpName = "restore_tmp.db"
+        var report = ""
+        try {
             val version = io { EnasaUpgrade.userVersion(f) }
             if (version == 1) {
                 report = io { EnasaUpgrade.upgrade(ctx, f, tmpName) }
@@ -199,23 +229,124 @@ class Backups(private val core: PlayerCore) {
                 val target = ctx.getDatabasePath(AinasaDb.NAME)
                 for (suffix in listOf("", "-journal", "-wal", "-shm")) File(target.path + suffix).delete()
                 if (!ctx.getDatabasePath(tmpName).renameTo(target)) error("cannot move the restored database into place")
-                ctx.deleteDatabase(tmpName)
             }
-            store.reload()
-            core.bt.reloadDevices()
-            g.log.info("database restored from ${f.path}\n$report")
-        } catch (e: Exception) {
-            g.log.severe("restore failed: ${e.message}", e)
+        } finally {
+            io { ctx.deleteDatabase(tmpName) }
             store.close()
             store.reload()
+            core.bt.reloadDevices()
+        }
+        return report
+    }
+
+    // ------------------------------------------------------------------ everything (SPEC §15.0)
+
+    private fun now() = DateTimeFormatter.ofPattern("yyyy-MM-dd HHmmss").format(Instant.now().atZone(ZoneId.systemDefault()))
+
+    fun backupAll() = ui.launch {
+        val d = File(g.settings.backupFolder ?: selectBackupFolderS() ?: return@launch)
+        val pr = ui.progress("back up everything")
+        val f = try {
+            writeFullBackup(d, "")
+        } catch (e: Exception) {
+            g.log.severe("full backup failed: ${e.message}", e)
             pr.close()
+            ui.message("error", "backup failed\n${e.message}")
+            return@launch
+        } finally {
+            pr.close()
+        }
+        g.log.info("full backup written to ${f.path}")
+        ui.message("ok", "done\n${f.path}")
+    }
+
+    /** the zip of SPEC §15.0 in [dir]; [tag] goes between the time and the suffix */
+    private suspend fun writeFullBackup(dir: File, tag: String): File {
+        val name = now() + tag + FullBackup.SUFFIX
+        val f = File(dir, name)
+        val part = File(dir, "$name.part")
+        val db = File(g.ctx.cacheDir, "full_backup.db")
+        try {
+            io { dir.mkdirs() }
+            store.backupTo(db.path)
+            val settings = g.settings.all()
+            val info = FullBackup.info(BuildConfig.VERSION_NAME, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").format(Instant.now().atZone(ZoneId.systemDefault())), store.counts(), settings.size)
+            io {
+                ZipOutputStream(part.outputStream().buffered()).use { z ->
+                    z.putNextEntry(ZipEntry(FullBackup.INFO_ENTRY)); z.write(info.toByteArray()); z.closeEntry()
+                    z.putNextEntry(ZipEntry(FullBackup.SETTINGS_ENTRY)); z.write(FullBackup.encodeSettings(settings).toByteArray()); z.closeEntry()
+                    z.putNextEntry(ZipEntry(FullBackup.DB_ENTRY)); db.inputStream().use { it.copyTo(z) }; z.closeEntry()
+                }
+                if (!part.renameTo(f)) error("cannot rename ${part.name}")
+            }
+        } finally {
+            io { db.delete(); part.delete() }
+        }
+        return f
+    }
+
+    fun restoreAll() = ui.launch {
+        if (!g.hasFileAccess()) {
+            ui.message("error", "grant file access first"); return@launch
+        }
+        // a new installation has no backup folder yet: ask for the one with the backups
+        val d = if (g.settings.backupFolder == null) File(selectBackupFolderS() ?: return@launch) else backupDir(true) ?: return@launch
+        val f = chooseBackup(d, "select a backup", newestFirst = true) { it.endsWith(FullBackup.SUFFIX, true) } ?: return@launch
+        val db = File(g.ctx.cacheDir, "full_restore.db")
+        val (info, settings) = try {
+            io {
+                var info = ""
+                var settings: Map<String, Any>? = null
+                var hasDb = false
+                ZipInputStream(f.inputStream().buffered()).use { z ->
+                    while (true) {
+                        val e = z.nextEntry ?: break
+                        when (e.name) {
+                            FullBackup.INFO_ENTRY -> info = z.readBytes().decodeToString()
+                            FullBackup.SETTINGS_ENTRY -> settings = FullBackup.decodeSettings(z.readBytes().decodeToString())
+                            FullBackup.DB_ENTRY -> { db.outputStream().use { z.copyTo(it) }; hasDb = true }
+                        }
+                    }
+                }
+                check(hasDb) { "no ${FullBackup.DB_ENTRY} in it" }
+                info to (settings ?: error("no ${FullBackup.SETTINGS_ENTRY} in it"))
+            }
+        } catch (e: Exception) {
+            io { db.delete() }
+            ui.message("error", "cannot read ${f.name}\n${e.message}"); return@launch
+        }
+        // "made on … by …", then the counts in one line
+        val lines = info.lines().drop(1).filter { it.isNotBlank() }
+        val what = (lines.take(1) + lines.drop(1).joinToString(", ")).joinToString("\n")
+        if (!ui.polar("restore everything?", "this replaces the library, the play history, mixes, bluetooth devices, the sleep log and all settings, then ainasa starts again.\n\nthe backup: $what", "restore", "cancel")) {
+            io { db.delete() }; return@launch
+        }
+        val playa = core.playa
+        playa.beginBlock(null)
+        val pr = ui.progress("restore everything", f.name)
+        val report = try {
+            // what is replaced is kept as a backup too, unless there is nothing yet (a new installation)
+            if (lib.folders.isNotEmpty() || lib.files.isNotEmpty()) writeFullBackup(d, "_before_restore")
+            // the old queue must not be saved over the restored one
+            playa.persist = false
+            val r = replaceDatabase(db)
+            g.settings.replaceAll(settings, FullBackup.KEEP)
+            g.log.info("everything restored from ${f.path}" + if (r.isNotEmpty()) "\n$r" else "")
+            r
+        } catch (e: Exception) {
+            playa.persist = true
+            g.log.severe("full restore failed: ${e.message}", e)
+            pr.close()
+            playa.endBlock()
             ui.message("error", "restore failed\n${e.message}")
             return@launch
         } finally {
             pr.close()
-            playa.endBlock()
+            io { db.delete() }
         }
-        ui.message("ok", "done" + if (report.isNotEmpty()) "\n\n$report" else "")
+        ui.message("restored", (if (report.isNotEmpty()) "$report\n\n" else "") +
+            "ainasa starts again now. permissions and the home screen widget are not part of a backup: allow and add them again if they are missing.")
+        g.restart()
     }
 
     // ------------------------------------------------------------------ library text (SPEC §15.2)

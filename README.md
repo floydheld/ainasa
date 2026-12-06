@@ -8,6 +8,7 @@ An Android music player for a local library of audio files, built around listeni
 - Statistics: totals, latest plays, lifelines per song, calendar and clock views
 - Bedtime: a lullaby that fades out, a sleep log, and an alarm that fades music in, optionally on a Bluetooth speaker
 - Home screen widget and a notification in the widget's layout that works on the lock screen; headset, Bluetooth, car and watch controls
+- A full backup in one file (library, play history, mixes, devices, sleep log, settings and queue) that a new installation restores in one tap
 - Imports enasa's database, play history and backups
 
 Needs Android 12 or newer and access to all files (to read and tag the library).
