@@ -18,7 +18,7 @@ Needs Android 12 or newer and access to all files (to read and tag the library).
 With [Obtainium](https://obtainium.imranr.dev): add `https://github.com/floydheld/ainasa`. It installs the APK from the [releases](https://github.com/floydheld/ainasa/releases) and keeps it up to date.
 
 The APKs are signed with the app's own key, SHA-256 fingerprint:
-`B9:2D:D0:98:54:BD:6D:A6:2A:BA:6C:A9:6B:1D:82:E5:54:B0:DE:31:35:DE:3B:E4:81:00:4C:5C:87:9B:3E:CB`
+`8A:08:D9:4A:39:31:C1:91:6D:FA:B1:01:96:76:3A:43:63:94:A6:37:A4:44:F5:C1:9E:02:31:64:34:DA:81:9C`
 
 ## Build
 
