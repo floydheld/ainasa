@@ -274,6 +274,14 @@ fun PickerScreen(req: PickRequest, close: (PickResult?) -> Unit) {
         }
     }
 
+    val short = shortWindow
+    // the playlist picker's find/edit/share button, in the view or search row (SPEC §14.5)
+    @Composable
+    fun FindEditShare() {
+        if (req.forPlaylist && selected.isEmpty()) IconBttn(R.drawable.find_edit_share, Modifier.width(56.dp)) {
+            g.ui.launch { core.flows.thisSongMenu(emptyList()) }
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         // 1. count line
         val word = level.kind.word
@@ -306,7 +314,7 @@ fun PickerScreen(req: PickRequest, close: (PickResult?) -> Unit) {
                     val sel = it.key in selected
                     val click = { if (selected.isEmpty()) confirm(listOf(it.key)) else toggle(it.key) }
                     if (it.file != null) {
-                        SongRow(it.file, checked = if (selected.isNotEmpty()) sel else null, highlight = sel, onClick = click, onLong = { toggle(it.key) })
+                        SongRow(it.file, checked = if (selected.isNotEmpty()) sel else null, highlight = sel, onClick = click, onLong = { toggle(it.key) }, compact = short)
                     } else {
                         Row(
                             Modifier.fillMaxWidth().height(48.dp).background(if (sel) p.current else p.bg)
@@ -347,6 +355,7 @@ fun PickerScreen(req: PickRequest, close: (PickResult?) -> Unit) {
                     if (notWhileSelected()) return@IconBttn
                     searchMode = true
                 }
+                FindEditShare()
             }
         } else {
             val fr = remember { FocusRequester() }
@@ -362,6 +371,7 @@ fun PickerScreen(req: PickRequest, close: (PickResult?) -> Unit) {
                     search = ""; searchMode = false
                     if (req.persist) st.setSearch(req.kind.key, "")
                 }
+                FindEditShare()
             }
             LaunchedEffect(Unit) { if (req.search == null) try { fr.requestFocus() } catch (_: Exception) {} }
         }
@@ -393,12 +403,6 @@ fun PickerScreen(req: PickRequest, close: (PickResult?) -> Unit) {
                         val files = if (level.kind == PickKind.TITLE) chosen.mapNotNull { it.file } else Queries.filesBySelectors(lib, folders, chosen.map { it.selector })
                         core.flows.thisSongMenu(files)
                     }
-                }
-            }
-        } else if (req.forPlaylist) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                IconBttn(R.drawable.find_edit_share, Modifier.width(56.dp)) {
-                    g.ui.launch { core.flows.thisSongMenu(emptyList()) }
                 }
             }
         }

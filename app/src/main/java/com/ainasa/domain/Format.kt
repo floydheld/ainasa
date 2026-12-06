@@ -73,6 +73,10 @@ object Fmt {
     fun pdStr(p: PlayInfo, now: Long) = if (p.playCount == 0) "" else "played " + rel(p.playDate, now)
     fun pcStr(p: PlayInfo) = if (p.playCount == 0) "" else "${p.playCount}x  ${p.esteem}%"
 
+    /** the three lines above as one, for short windows (SPEC §14.3a) */
+    fun statsLine(p: PlayInfo, now: Long) =
+        if (p.playCount == 0) "never played" else "loaded ${rel(p.loadDate, now, false)}, played ${rel(p.playDate, now, false)}, ${p.playCount}x ${p.esteem}%"
+
     /** relative time (SPEC §3.2), as enasa's timeSpanToString */
     fun rel(time: Long, now: Long, withFix: Boolean = true): String = span(time - now, withFix)
 

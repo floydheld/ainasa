@@ -115,6 +115,9 @@ val hair: Dp @Composable get() = with(LocalDensity.current) { 1.toDp() }
 
 val AppFont = FontFamily.SansSerif
 
+/** a short window (the Flip's cover screen, split screen): lists show less per row (SPEC §14.5) */
+val shortWindow: Boolean @Composable get() = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 480
+
 /** the day or night preset (following the system's dark mode) of the colour settings (SPEC §14.1a) */
 @Composable
 fun AinasaTheme(content: @Composable () -> Unit) {
@@ -263,6 +266,7 @@ fun BarRow(content: @Composable RowScope.() -> Unit) =
 fun SongRow(
     m: Mp3, modifier: Modifier = Modifier, path: String? = null, checked: Boolean? = null, highlight: Boolean = false,
     now: Long = System.currentTimeMillis(), onClick: (() -> Unit)? = null, onLong: (() -> Unit)? = null,
+    compact: Boolean = false,
 ) {
     val p = pal
     Row(
@@ -273,7 +277,14 @@ fun SongRow(
             .padding(horizontal = 6.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
+        // short windows (SPEC §14.5): artist and duration, title
+        if (compact) Column(Modifier.weight(1f)) {
+            Row {
+                Txt(m.artist, 15.sp, modifier = Modifier.weight(1f))
+                Txt(Fmt.durationStr(m.duration), 15.sp, modifier = Modifier.padding(start = 10.dp))
+            }
+            Txt(Fmt.trackTitle(m), 15.sp, p.folder(m.color), bold = true)
+        } else Column(Modifier.weight(1f)) {
             Row {
                 Column(Modifier.weight(1f)) {
                     Txt(Fmt.genreWP(m), 15.sp)

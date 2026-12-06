@@ -1207,6 +1207,20 @@ On start the app plays the info beep [2026] (suppressed with audio hints off). [
 
 **Genre mix button:** opens the picker in genres view restricted to the primary folder, in "selector" mode, not persisting state → nothing chosen: end. Then choices `"ranking"` with the genre-mix names (§10.4) → evaluate a mix with that sorting over the chosen genres → `newPlaylist(result, "<ranking>: [genreA], [genreB]")`, progress dialog `"load genre mix"` showing `"genre mix: … : <ranking>\nsongs: N"`, toast `"new playlist with N song(s) created"`.
 
+### 14.3a Short windows [2026-12-05, owner]
+
+The main screen must work in any reasonable window, down to the Galaxy Z Flip's cover screen (about 360 × 330 dp usable) and split screen, as one page without a special mode. It takes the first of these steps that fits (each keeps the ones before; everything comes back as soon as there is room):
+
+1. the layout above with its fixed gaps;
+2. the gaps shrink with the space left;
+3. lines 1–4 one line each (shrinking first, then cut in the middle, as §14.1);
+4. elapsed and remaining time left and right of the seek bar, in one row;
+5. the statistics as **one line** `"loaded <span>, played <span>, Nx E%"` (§3.2 spans without "ago"; `"never played"`) in a full-width bordered box, tap → play-event editor, beside a small tracker button (56 dp wide); the status icons (item 10) move to the left of that box;
+6. no origin line (item 11);
+7. no next song's title (item 12): `"N left"` and the queue button join the row of find/edit/share/genre mix (left-aligned).
+
+If even step 7 does not fit, it is scaled down uniformly to fit, at most to 70 %; below that it scrolls.
+
 ### 14.4 Menu
 
 Choices dialog `"menu"`:
@@ -1233,7 +1247,7 @@ Layout top to bottom:
 2. The list (sticky section headers where the view has groups).
 3. Either the **view row**: button `"show: <view name>"` (inside a drill-down: `"show: <selector text>"`) + search icon button; or the **search row**: text field (hint `"type to search"`) + clear (x) button.
 4. Folder row (hidden when only one folder exists): one check box per folder, label and tint in the folder colour, horizontally scrollable, centred.
-5. Selection bar (only while something is selected): `"unselect"` | `"select all"` | `"play"`/`"ok"` | find-edit-share icon button.
+5. Selection bar (only while something is selected): `"unselect"` | `"select all"` | `"play"`/`"ok"` | find-edit-share icon button. [2026-12-05] Without a selection, the playlist picker's find-edit-share button sits at the right end of the view or search row (it had a row of its own).
 
 **Views**
 
@@ -1246,7 +1260,7 @@ Layout top to bottom:
 
 Rows of the first three kinds are 48 dp high: line 1 (19 sp, coloured per §14.1), line 2 (15 sp, right-bottom), at the right the drill-down arrow button or — in selection mode — a check box.
 
-**Song row** (used in many places): left column `"[ genres ]"`, artist, `trackTitle` (bold, folder colour), `yearAlbum`; right column duration, `ldStr`, `pdStr`, `pcStr` (15 sp); optionally below, 11 sp, the path `folder:/relative/path`; optionally a check box. Long texts are cut in the middle (§14.1).
+**Song row** (used in many places): left column `"[ genres ]"`, artist, `trackTitle` (bold, folder colour), `yearAlbum`; right column duration, `ldStr`, `pdStr`, `pcStr` (15 sp); optionally below, 11 sp, the path `folder:/relative/path`; optionally a check box. Long texts are cut in the middle (§14.1). [2026-12-05] In short windows (window height below 480 dp, e.g. the cover screen) the picker and the queue show **compact song rows**: artist with the duration at the right, then `trackTitle` (bold, folder colour); genres, album, statistics and path are left out.
 
 **Interaction**
 

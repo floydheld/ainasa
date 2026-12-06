@@ -59,6 +59,7 @@ fun QueueScreen(close: (Any?) -> Unit) {
     }
     fun files() = if (selected.isEmpty()) listOfNotNull(q.currentEntry?.file) else selected.sorted().mapNotNull { q.entries.getOrNull(it)?.file }
 
+    val short = shortWindow
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = state) {
@@ -88,7 +89,7 @@ fun QueueScreen(close: (Any?) -> Unit) {
                         ) {
                             Box(Modifier.background(p.bg)) {
                                 SongRow(
-                                    e.file, path = Fmt.fullPathShort(e.file), highlight = i == q.current || i in selected,
+                                    e.file, path = Fmt.fullPathShort(e.file), compact = short, highlight = i == q.current || i in selected,
                                     checked = if (selected.isNotEmpty()) i in selected else null,
                                     onClick = { if (selected.isEmpty()) core.playa.play(i, "queue") else if (i in selected) selected.remove(i) else selected.add(i) },
                                     onLong = { if (i in selected) selected.remove(i) else selected.add(i) },
