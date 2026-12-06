@@ -1,5 +1,3 @@
-import java.util.Properties
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -16,9 +14,11 @@ abstract class BuildMinute : ValueSource<Int, ValueSourceParameters.None> {
 }
 val buildMinute: Int = providers.of(BuildMinute::class) {}.get()
 
-// the app's key, if this machine has it (see signingConfigs)
-val signing: Properties? = file("signing.properties").takeIf { it.exists() && file("phone.keystore").exists() }
-    ?.let { f -> Properties().also { p -> f.inputStream().use { p.load(it) } } }
+// The app's own key, for published releases. It and its password stay on the computer that builds releases, outside the project: there
+// ~/.gradle/gradle.properties says where it is (ainasa.storeFile, an absolute path) and its password (ainasa.storePassword; with
+// ainasa.keyPassword too when the key's own differs). Elsewhere release builds come out unsigned, to be signed by whoever builds them,
+// and debug builds take that machine's debug key.
+val signing = (findProperty("ainasa.storeFile") as String?)?.let { file(it) }?.takeIf { it.exists() }
 
 android {
     namespace = "com.ainasa"
@@ -38,23 +38,19 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    // Signed with the app's key: app/phone.keystore with its passwords in app/signing.properties (both
-    // not in git; the host's release builds and the GitHub releases use them, so debug and release builds
-    // install over each other). Without them, release builds come out unsigned and debug builds take the
-    // machine's debug key.
+    // signed with the app's own key (see signing)
     signingConfigs {
-        if (signing != null) create("phone") {
-            storeFile = file("phone.keystore")
-            storePassword = signing.getProperty("storePassword")
-            keyAlias = signing.getProperty("keyAlias")
-            keyPassword = signing.getProperty("keyPassword")
+        if (signing != null) create("app") {
+            storeFile = signing
+            storePassword = findProperty("ainasa.storePassword") as String?
+            keyAlias = "release"
+            keyPassword = (findProperty("ainasa.keyPassword") ?: findProperty("ainasa.storePassword")) as String?
         }
     }
 
     buildTypes {
-        if (signing != null) {
-            debug { signingConfig = signingConfigs.getByName("phone") }
-            release { signingConfig = signingConfigs.getByName("phone") }
+        release {
+            if (signing != null) signingConfig = signingConfigs.getByName("app")
         }
     }
     buildFeatures {
