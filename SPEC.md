@@ -1254,7 +1254,7 @@ Layout top to bottom:
 
 | Kind | View names | Rows |
 |---|---|---|
-| genres | `genres` | line 1 genre (or `"<no genre>"`), line 2 `"N song(s)"`; drill-down arrow |
+| genres | `genres` | line 1 genre (or `"<no genre>"`), line 2 `"N song(s)"`; drill-down arrow. [2026-12-06] Two genres to a row, left then right (`a b`, `c d`, …), divided by a hairline: half the scrolling |
 | artists | `artists`, `artists with full albums`, `artists with loose mp3s` | line 1 artist, line 2 `"N title(s) in M album(s)"`; drill-down arrow |
 | albums | `albums`, `full albums`, `incomplete albums`, [2026-c] `compilations` (only the albums whose artist is empty per the compilation rule of §5.4) | sticky header per artist (bold, header background): artist or `"compilations"`, `"N title(s) in M album(s)"`, drill-down arrow to the artist (not for compilations). Rows: line 1 years + album — `"1999 Album"`, `"1999-2001 Album"` (min–max of the distinct non-zero years), `"<nameless album>"` for an empty name; line 2 `"N title(s)"`; drill-down arrow |
 | titles | `songs (by artist, album)`, `songs (by artist)`, `songs (by album)`, `songs`; only via drill-down: `songs (by genre)` | sticky header by grouping: `"artist - album"` (`"<nameless album>"`) / artist / album / genre name, each with `"N title(s)"`; no headers in `songs` and in search results. Rows: song rows (below) without path |

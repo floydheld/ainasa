@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -207,7 +208,7 @@ fun PickerScreen(req: PickRequest, close: (PickResult?) -> Unit) {
         if (t != null) {
             scrollTarget = null
             val i = bestMatch(items, t)
-            listState.scrollToItem(i)
+            listState.scrollToItem(if (level.kind == PickKind.GENRE) i / 2 else i)
         }
     }
 
@@ -282,6 +283,25 @@ fun PickerScreen(req: PickRequest, close: (PickResult?) -> Unit) {
             g.ui.launch { core.flows.thisSongMenu(emptyList()) }
         }
     }
+    val twoColumns = level.kind == PickKind.GENRE
+    // a genre, artist or album row (or cell, for genres)
+    @Composable
+    fun Cell(it: Item, modifier: Modifier) {
+        val sel = it.key in selected
+        val click = { if (selected.isEmpty()) confirm(listOf(it.key)) else toggle(it.key) }
+        Row(
+            modifier.height(48.dp).background(if (sel) p.current else p.bg)
+                .combinedClickable(onLongClick = { toggle(it.key) }, onClick = click).padding(start = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                ColorTxt(it.text, it.colors, 19.sp)
+                Txt(it.sub, 15.sp, modifier = Modifier.fillMaxWidth(), align = TextAlign.End)
+            }
+            if (selected.isNotEmpty()) Check(sel) { _ -> toggle(it.key) }
+            else if (it.drill) IconBttn(R.drawable.arrow_right, Modifier.width(44.dp), 40.dp, border = false) { drill(it) }
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         // 1. count line
         val word = level.kind.word
@@ -310,25 +330,26 @@ fun PickerScreen(req: PickRequest, close: (PickResult?) -> Unit) {
                         )
                     }
                 }
-                item(key = it.key) {
-                    val sel = it.key in selected
-                    val click = { if (selected.isEmpty()) confirm(listOf(it.key)) else toggle(it.key) }
-                    if (it.file != null) {
-                        SongRow(it.file, checked = if (selected.isNotEmpty()) sel else null, highlight = sel, onClick = click, onLong = { toggle(it.key) }, compact = short)
-                    } else {
-                        Row(
-                            Modifier.fillMaxWidth().height(48.dp).background(if (sel) p.current else p.bg)
-                                .combinedClickable(onLongClick = { toggle(it.key) }, onClick = click).padding(start = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                ColorTxt(it.text, it.colors, 19.sp)
-                                Txt(it.sub, 15.sp, modifier = Modifier.fillMaxWidth(), align = TextAlign.End)
-                            }
-                            if (selected.isNotEmpty()) Check(sel) { _ -> toggle(it.key) }
-                            else if (it.drill) IconBttn(R.drawable.arrow_right, Modifier.width(44.dp), 40.dp, border = false) { drill(it) }
+                if (twoColumns) {
+                    // genres two to a row (a b / c d …): half the scrolling (SPEC §14.5)
+                    if (i % 2 == 1) continue
+                    val right = items.getOrNull(i + 1)
+                    item(key = it.key) {
+                        Row(Modifier.fillMaxWidth()) {
+                            Cell(it, Modifier.weight(1f))
+                            Box(Modifier.height(48.dp).width(hair).background(p.border))
+                            if (right != null) Cell(right, Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
                         }
+                        Sep()
                     }
+                    continue
+                }
+                item(key = it.key) {
+                    if (it.file != null) {
+                        val sel = it.key in selected
+                        val click = { if (selected.isEmpty()) confirm(listOf(it.key)) else toggle(it.key) }
+                        SongRow(it.file, checked = if (selected.isNotEmpty()) sel else null, highlight = sel, onClick = click, onLong = { toggle(it.key) }, compact = short)
+                    } else Cell(it, Modifier.fillMaxWidth())
                     Sep()
                 }
             }
@@ -346,7 +367,7 @@ fun PickerScreen(req: PickRequest, close: (PickResult?) -> Unit) {
                     g.ui.launch {
                         val views = level.kind.views
                         val i = g.ui.choose("show:", null, views.map { Choice(it) }) ?: return@launch
-                        scrollTarget = items.getOrNull(listState.firstVisibleItemIndex)?.text
+                        scrollTarget = items.getOrNull(listState.firstVisibleItemIndex * (if (twoColumns) 2 else 1))?.text
                         if (req.persist) st.setShow(level.kind.key, views[i])
                         levels[0] = level.copy(view = views[i])
                     }
