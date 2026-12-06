@@ -35,7 +35,7 @@ android {
         // so Bt falls back to asking the user by notification.
         targetSdk = 37
         versionCode = buildMinute // minutes since 2026-01-01: every build is newer
-        versionName = "1.0" // the release version, set by release.sh
+        versionName = "1.1-beta1" // the release version, set by release.sh
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
