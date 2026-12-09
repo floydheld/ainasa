@@ -213,6 +213,7 @@ class PlaybackService : MediaSessionService() {
             .setContentIntent(Notifications.mainIntent(this))
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true).setSilent(true).setOnlyAlertOnce(true).setShowWhen(false)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
             // the user may swipe it away (Android 14+): it comes back at once
             .setDeleteIntent(servicePending(this, ACTION_REPOST))
         // SPEC §13.2: always the widget's layouts and buttons (§13.3) in its own preset's colours; no media

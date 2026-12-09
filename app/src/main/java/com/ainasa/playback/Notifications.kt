@@ -11,12 +11,12 @@ import com.ainasa.ui.MainActivity
 
 object Notifications {
     /**
-     * SPEC §13.2: default importance (but no sound, no vibration, no badge), because Android hides
-     * silent (low-importance) notifications on the lock screen by default. A channel's importance
-     * cannot be raised, hence a new id; the old low-importance channel "playback" is deleted.
+     * SPEC §13.2: highest importance (but no sound, no vibration, no badge; the notification itself is
+     * silent, so it never pops up), so it ranks above every other notification. A channel's importance
+     * cannot be raised, hence a new id; the older channels "playback" (low) and "player" (default) are deleted.
      */
-    const val CHANNEL_PLAYBACK = "player"
-    private const val CHANNEL_PLAYBACK_OLD = "playback"
+    const val CHANNEL_PLAYBACK = "player_top"
+    private val CHANNELS_PLAYBACK_OLD = listOf("playback", "player")
     const val CHANNEL_ALERT = "alert"
     const val ID_PLAYBACK = 1001
     const val ID_BT = 1002
@@ -24,9 +24,9 @@ object Notifications {
 
     fun createChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        nm.deleteNotificationChannel(CHANNEL_PLAYBACK_OLD)
+        CHANNELS_PLAYBACK_OLD.forEach { nm.deleteNotificationChannel(it) }
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_PLAYBACK, "ainasa playback", NotificationManager.IMPORTANCE_DEFAULT).apply {
+            NotificationChannel(CHANNEL_PLAYBACK, "ainasa playback", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "Media Playback Controls"
                 setSound(null, null)
                 enableVibration(false)
