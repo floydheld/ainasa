@@ -186,14 +186,14 @@ object Albums {
         return ranked.sortedWith(order)
     }
 
-    /** share of the album's files that have one of [genres] (a mood picked from the genres) */
-    fun moodShare(a: AlbumStat, genres: Collection<String>): Double {
+    /** share of the album's files that have one of [genres] */
+    fun genreShare(a: AlbumStat, genres: Collection<String>): Double {
         val g = genres.map { it.lowercase() }.toSet()
         return a.files.count { m -> m.genres.any { it.lowercase() in g } }.toDouble() / a.files.size
     }
 
-    /** a mood keeps the albums of which at least a third has its genres */
-    const val MOOD_SHARE = 1.0 / 3
+    /** a genre choice keeps the albums of which at least a third has one of its genres */
+    const val GENRE_SHARE = 1.0 / 3
 
     // ------------------------------------------------------------------ proposals
 
@@ -231,13 +231,11 @@ object Albums {
     private fun bracket(gs: List<String>) = gs.joinToString(" ") { "[$it]" }
 
     /**
-     * proposals (SPEC §10.6), each album at most once, [n] per group. [page] 0, 1, … shows the next
-     * candidates of every group ("other proposals"); [current] is the song playing, [recent] the
-     * events of the last hours (the mood of the moment).
+     * proposals (SPEC §10.6), each album at most once, [n] per group; [current] is the song playing
      */
     fun proposals(
         albums: List<AlbumStat>, allEvents: List<Ev>, lib: Lib, limit: Int, now: Long, zone: ZoneId,
-        current: Mp3?, page: Int = 0, n: Int = 3,
+        current: Mp3?, n: Int = 3,
     ): List<Proposal> {
         val used = HashSet<String>()
         val out = ArrayList<Proposal>()
@@ -255,13 +253,11 @@ object Albums {
         fun hourOf(e: Ev) = cal(e) / 10 % 100
         fun weekendOf(e: Ev) = cal(e) % 10 == 1
 
-        /** takes [n] candidates not shown yet, the page-th [n] of them (wrapping around) */
+        /** takes the first [n] candidates not shown yet */
         fun add(title: String, note: String?, cands: List<Pair<AlbumStat, String>>) {
             val free = cands.filter { it.first.key !in used && it.first !== currentAlbum }
             if (free.isEmpty()) return
-            val pages = (free.size + n - 1) / n
-            val from = (page % pages) * n
-            val pick = free.drop(from).take(n)
+            val pick = free.take(n)
             pick.forEach { used.add(it.first.key) }
             out.add(Proposal(title, note, pick))
         }
@@ -278,25 +274,25 @@ object Albums {
             add("unfinished", null, c)
         }
 
-        // 2. the mood of the moment: genres of what was played in the last three hours and of the current song
+        // 2. the genres of the moment: genres of what was played in the last three hours and of the current song
         run {
-            val mood = HashMap<String, Double>()
+            val wanted = HashMap<String, Double>()
             val names = HashMap<String, String>()
             fun addGenres(m: Mp3?, w: Double) {
                 for (gn in m?.genres.orEmpty()) {
                     names.putIfAbsent(gn.lowercase(), gn)
-                    mood[gn.lowercase()] = (mood[gn.lowercase()] ?: 0.0) + w
+                    wanted[gn.lowercase()] = (wanted[gn.lowercase()] ?: 0.0) + w
                 }
             }
             val recent = allEvents.filter { it.date > now - 3 * HOUR && it.pct >= 50 }
             for (e in recent) addGenres(lib.filesBySong[e.songId]?.firstOrNull(), 1.0)
             addGenres(current, 2.0)
-            if (mood.isEmpty()) return@run
-            val top = mood.entries.sortedByDescending { it.value }.take(3).map { names[it.key] ?: it.key }
-            val c = albums.map { it to cosine(mood, it.genres) }.filter { it.second >= 0.5 }
+            if (wanted.isEmpty()) return@run
+            val top = wanted.entries.sortedByDescending { it.value }.take(3).map { names[it.key] ?: it.key }
+            val c = albums.map { it to cosine(wanted, it.genres) }.filter { it.second >= 0.5 }
                 .sortedWith(compareByDescending<Pair<AlbumStat, Double>> { it.second }.thenByDescending { it.first.esteem })
                 .map { (a, s) -> a to "fits ${pct(s)}%: ${bracket(a.topGenres())}" }
-            add(if (recent.isEmpty()) "in the mood of the current song" else "in the mood of the last hours", bracket(top), c)
+            add(if (recent.isEmpty()) "genres of the current song" else "genres of the last hours", bracket(top), c)
         }
 
         // 3. the time of the day and week: albums played more than usual at this part of the day
@@ -417,11 +413,11 @@ object Albums {
             add("your classics", null, c)
         }
 
-        // 11. never played: a different handful every day (and on "other proposals")
+        // 11. never played: a different handful every day
         run {
             val never = albums.filter { !it.played }
             val day = Math.floorDiv(now, DAY)
-            val c = never.shuffled(Random(day * 31 + page)).map { it to "${it.songs} songs, ${(it.duration / 60).roundToInt()} min, never played" }
+            val c = never.shuffled(Random(day)).map { it to "${it.songs} songs, ${(it.duration / 60).roundToInt()} min, never played" }
             add("never played", "${never.size} albums", c)
         }
         return out

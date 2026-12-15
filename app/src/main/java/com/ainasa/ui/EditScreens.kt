@@ -271,12 +271,12 @@ fun ConflictResolverScreen(a: Mp3, b: Mp3, nameA: String, nameB: String, close: 
 // ------------------------------------------------------------------ genre chooser (SPEC §14.13)
 
 @Composable
-fun GenreChooserScreen(files: List<Mp3>, close: (List<String>?) -> Unit) {
+fun GenreChooserScreen(files: List<Mp3>, close: (List<String>?) -> Unit, preset: List<String>? = null) {
     val core = LocalCore.current
     val g = core.g
     val p = pal
     val lib by g.store.lib.collectAsState()
-    val initial = files.map { it.genres.map { g -> g.lowercase() }.toSet() }.distinct().singleOrNull()?.let { files[0].genres } ?: emptyList()
+    val initial = preset ?: files.map { it.genres.map { g -> g.lowercase() }.toSet() }.distinct().singleOrNull()?.let { files[0].genres } ?: emptyList()
     val chosen = remember { mutableStateListOf<String>().apply { addAll(initial) } }
     val prim = g.primaryFolder
     val all = remember(lib) { Queries.genres(lib, listOfNotNull(prim?.name).ifEmpty { lib.folders.map { it.name } }).filter { it.genre.isNotEmpty() } }

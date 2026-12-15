@@ -23,7 +23,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -51,7 +50,7 @@ private enum class AlbumTab(val label: String) { PROPOSALS("proposals"), RANKING
 private class AlbumData(val events: List<Ev>, val albums: List<AlbumStat>)
 
 /**
- * SPEC §14.21: the album button. One album is chosen and played; the albums are proposed by mood,
+ * SPEC §14.21: the album button. One album is chosen and played; the albums are proposed by genre,
  * time and popularity, or ranked like the songs of a mix.
  */
 @Composable
@@ -74,8 +73,7 @@ fun AlbumScreen(close: (Any?) -> Unit) {
     }
     var data by remember { mutableStateOf<AlbumData?>(null) }
     var sorting by remember { mutableStateOf(st.albumSorting) }
-    var mood by remember { mutableStateOf<List<String>>(emptyList()) }
-    var page by remember { mutableIntStateOf(0) }
+    var genres by remember { mutableStateOf<List<String>>(emptyList()) }
     val randoms = remember { HashMap<String, Double>() }
     var proposals by remember { mutableStateOf<List<Proposal>?>(null) }
     var ranked by remember { mutableStateOf<List<Albums.Ranked>?>(null) }
@@ -89,16 +87,16 @@ fun AlbumScreen(close: (Any?) -> Unit) {
         val events = s.read { s.allEvents() }
         data = withContext(Dispatchers.Default) { AlbumData(events, Albums.build(lib, folders, events, limit)) }
     }
-    LaunchedEffect(data, page, current?.id) {
+    LaunchedEffect(data, current?.id) {
         val d = data ?: return@LaunchedEffect
         proposals = withContext(Dispatchers.Default) {
-            Albums.proposals(d.albums, d.events, lib, limit, System.currentTimeMillis(), ZoneId.systemDefault(), current, page)
+            Albums.proposals(d.albums, d.events, lib, limit, System.currentTimeMillis(), ZoneId.systemDefault(), current)
         }
     }
-    LaunchedEffect(data, sorting, mood) {
+    LaunchedEffect(data, sorting, genres) {
         val d = data ?: return@LaunchedEffect
         ranked = withContext(Dispatchers.Default) {
-            val cands = if (mood.isEmpty()) d.albums else d.albums.filter { Albums.moodShare(it, mood) >= Albums.MOOD_SHARE }
+            val cands = if (genres.isEmpty()) d.albums else d.albums.filter { Albums.genreShare(it, genres) >= Albums.GENRE_SHARE }
             synchronized(randoms) { Albums.rank(cands, sorting) { a -> randoms.getOrPut(a.key) { Math.random() } } }
         }
     }
@@ -118,17 +116,20 @@ fun AlbumScreen(close: (Any?) -> Unit) {
 
     val short = shortWindow
     val now = System.currentTimeMillis()
+    fun bracket(l: List<String>) = l.joinToString(" ") { "[$it]" }
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth()) {
-            for (t in AlbumTab.entries) Bttn(t.label, Modifier.weight(1f).height(46.dp), gap = 0.dp, bold = t == tab, size = 14.sp) {
-                tab = t; st.set(com.ainasa.data.Settings.K.AlbumTab, t.label)
-            }
-        }
         val d = data
-        if (d == null) {
-            Txt("reading play events …", 15.sp, modifier = Modifier.padding(10.dp))
-            Box(Modifier.weight(1f))
-        } else if (d.albums.isEmpty()) {
+        val rs = ranked.orEmpty()
+        // count line, on top in both tabs
+        val count = when {
+            d == null -> "reading play events …"
+            tab == AlbumTab.RANKING && genres.isNotEmpty() -> (if (rs.size == 1) "1 full album" else "${rs.size} full albums") + " with " + bracket(genres)
+            else -> if (d.albums.size == 1) "1 full album" else "${d.albums.size} full albums"
+        }
+        Txt(count, 15.sp, modifier = Modifier.fillMaxWidth().padding(4.dp), align = TextAlign.Center)
+        Sep()
+        if (d == null) Box(Modifier.weight(1f))
+        else if (d.albums.isEmpty()) {
             Txt(
                 "no full albums in ${folders.joinToString(", ")}\n(an album counts with more than 4 songs, at least half of its tracks; loose songs are left out)",
                 15.sp, maxLines = 4, modifier = Modifier.padding(10.dp),
@@ -137,9 +138,7 @@ fun AlbumScreen(close: (Any?) -> Unit) {
         } else when (tab) {
             AlbumTab.PROPOSALS -> {
                 val ps = proposals.orEmpty()
-                val state = rememberLazyListState()
-                LaunchedEffect(page) { state.scrollToItem(0) }
-                LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = state) {
+                LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
                     item { Txt("tap: play the album · long press: its figures and songs", 12.sp, modifier = Modifier.padding(start = 8.dp, top = 4.dp, bottom = 2.dp)) }
                     for (pr in ps) {
                         item(key = "h-" + pr.title) { SectionHeader(pr.title, pr.note) }
@@ -151,22 +150,14 @@ fun AlbumScreen(close: (Any?) -> Unit) {
                     if (proposals != null && ps.isEmpty()) item { Txt("nothing to propose yet", 15.sp, modifier = Modifier.padding(10.dp)) }
                 }
                 Sep()
-                Row {
-                    Txt("${d.albums.size} full albums", 14.sp, modifier = Modifier.weight(1f).align(Alignment.CenterVertically).padding(start = 8.dp))
-                    Bttn("other proposals", Modifier.weight(1f)) { page++ }
-                }
             }
             AlbumTab.RANKING -> {
-                val rs = ranked.orEmpty()
                 val state = rememberLazyListState()
-                LaunchedEffect(sorting, mood) { state.scrollToItem(0) }
-                val countText = (if (rs.size == 1) "1 full album" else "${rs.size} full albums") + if (mood.isEmpty()) "" else " for the mood"
-                Txt(countText, 15.sp, modifier = Modifier.fillMaxWidth().padding(4.dp), align = TextAlign.Center)
-                Sep()
+                LaunchedEffect(sorting, genres) { state.scrollToItem(0) }
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = state) {
                     items(rs, key = { it.album.key }) { r ->
                         val a = r.album
-                        val why = if (mood.isEmpty()) null else "mood ${(Albums.moodShare(a, mood) * 100).roundToInt()}%: ${a.topGenres().joinToString(" ") { "[$it]" }}"
+                        val why = if (genres.isEmpty()) null else "${(Albums.genreShare(a, genres) * 100).roundToInt()}% of its songs ${bracket(genres)}"
                         AlbumRow(a, now, why, short, onClick = { play(a) }, onLong = { details(a) })
                         Sep()
                     }
@@ -181,15 +172,10 @@ fun AlbumScreen(close: (Any?) -> Unit) {
                             synchronized(randoms) { randoms.clear() }
                         }
                     }
-                    Bttn(if (mood.isEmpty()) "mood" else "mood: " + mood.joinToString(" ") { "[$it]" }, Modifier.weight(1f)) {
-                        g.ui.launch {
-                            if (mood.isNotEmpty() && g.ui.polar("mood", "forget the mood ${mood.joinToString(" ") { "[$it]" }}?", "forget", "choose another")) {
-                                mood = emptyList(); return@launch
-                            }
-                            val prim = g.primaryFolder ?: return@launch
-                            val r = core.flows.pick(PickRequest(PickKind.GENRE, forPlaylist = false, persist = false, folders = listOf(prim.name))) ?: return@launch
-                            mood = r.selectors.mapNotNull { it.genre }.filter { it.isNotEmpty() }
-                        }
+                    // the genre chooser of "edit genre"; choosing none shows all albums again
+                    // the chosen genres are named in the count line
+                    Bttn(if (genres.isEmpty()) "genre" else "genre (${genres.size})", Modifier.weight(1f)) {
+                        g.ui.launch { genres = core.flows.chooseGenreFilter(genres) ?: return@launch }
                     }
                 }
                 SortButtons(sorting) { sorting = it; st.setAlbumSorting(it) }
@@ -211,7 +197,12 @@ fun AlbumScreen(close: (Any?) -> Unit) {
                 }
             }
         }
-        Box(Modifier.height(2.dp))
+        // the tabs at the bottom, like the main screen's bar
+        Row(Modifier.fillMaxWidth()) {
+            for (t in AlbumTab.entries) Bttn(t.label, Modifier.weight(1f).height(52.dp), gap = 0.dp, bold = t == tab) {
+                tab = t; st.set(com.ainasa.data.Settings.K.AlbumTab, t.label)
+            }
+        }
     }
 }
 
@@ -246,7 +237,7 @@ private fun AlbumRow(
     val genres = a.topGenres()
     val albumText = Fmt.yearAlbum(0, a.row.album).let { if (a.row.yearText.isEmpty()) it else "${a.row.yearText}  $it" }
     Column(
-        Modifier.fillMaxWidth().combinedClickable(onLongClick = onLong, onClick = onClick).padding(horizontal = 6.dp, vertical = 3.dp),
+        Modifier.fillMaxWidth().combinedClickable(onLongClick = onLong, onClick = onClick).padding(horizontal = 6.dp, vertical = if (compact) 6.dp else 12.dp),
     ) {
         if (compact) {
             Row {
@@ -268,6 +259,6 @@ private fun AlbumRow(
                 Txt(if (!a.played) "" else "%.1fx  %d%%".format(java.util.Locale.ROOT, a.perSong, a.esteem), 15.sp, align = TextAlign.End)
             }
         }
-        if (why != null) Txt(why, 13.sp, maxLines = 2, weight = androidx.compose.ui.text.font.FontWeight.Normal)
+        if (why != null) Txt(why, 13.sp, modifier = Modifier.padding(top = 4.dp), maxLines = 2, weight = androidx.compose.ui.text.font.FontWeight.Normal)
     }
 }

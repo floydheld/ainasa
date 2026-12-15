@@ -96,11 +96,11 @@ class AlbumsTest {
     }
 
     @Test
-    fun mood() {
+    fun genreChoice() {
         val files = album("A", "X", 6, 100, genres = listOf("rock")).mapIndexed { i, m -> if (i < 2) m.copy(genres = listOf("melancholisch")) else m }
         val a = Albums.build(lib(files), listOf("library"), emptyList(), 84).single()
-        assertEquals(2.0 / 6, Albums.moodShare(a, listOf("Melancholisch")), 1e-9)
-        assertTrue(Albums.moodShare(a, listOf("melancholisch")) >= Albums.MOOD_SHARE)
+        assertEquals(2.0 / 6, Albums.genreShare(a, listOf("Melancholisch")), 1e-9)
+        assertTrue(Albums.genreShare(a, listOf("melancholisch")) >= Albums.GENRE_SHARE)
         assertEquals(listOf("rock", "melancholisch"), a.topGenres())
     }
 
@@ -136,9 +136,9 @@ class AlbumsTest {
         val all = p.values.flatMap { it.items.map { i -> i.first.key } }
         assertEquals(all.size, all.toSet().size)
 
-        // the mood of the current song: a dreaming song brings the dreaming album
+        // the genres of the current song: a dreaming song brings the dreaming album
         val cur = Mp3(999, 9999, "Z", "z", "", "", 0, 0, listOf("dreaming"), 100.0, folder, "z.mp3")
         val withMood = Albums.proposals(albums, ev, l, 84, now, utc, current = cur).associateBy { it.title }
-        assertEquals("Evening", withMood.getValue("in the mood of the current song").items.first().first.row.album)
+        assertEquals("Evening", withMood.getValue("genres of the current song").items.first().first.row.album)
     }
 }

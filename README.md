@@ -5,7 +5,7 @@ An Android music player for a local library of audio files, built around listeni
 - Library of folders on the phone (MP3, FLAC, Ogg Vorbis, Opus, M4A), tags read and written, genres as free mood tags
 - Every play is recorded: when, and how much of the song was heard; songs are picked by play count, last play, load date and esteem
 - Mixes: saved selections of folders, genres and sort rules that fill the queue
-- Albums: whole albums ranked by their songs' history, or proposed by mood, time of day and year, unfinished listens, forgotten favourites and more
+- Albums: whole albums ranked by their songs' history, or proposed by genre, time of day and year, unfinished listens, forgotten favourites and more
 - Statistics: totals, latest plays, lifelines per song, calendar and clock views
 - Bedtime: a lullaby that fades out, a sleep log, and an alarm that fades music in, optionally on a Bluetooth speaker
 - Home screen widget and a notification in the widget's layout that works on the lock screen; headset, Bluetooth, car and watch controls

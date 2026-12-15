@@ -492,6 +492,9 @@ class Flows(private val core: PlayerCore) {
 
     suspend fun chooseGenres(files: List<Mp3>): List<String>? = ui.screen("genres") { close -> GenreChooserScreen(files, close) }
 
+    /** the genre chooser without files, starting from [chosen] (the album screen's genre filter, SPEC §14.21) */
+    suspend fun chooseGenreFilter(chosen: List<String>): List<String>? = ui.screen("genres") { close -> GenreChooserScreen(emptyList(), close, chosen) }
+
     fun editGenre(files: List<Mp3>) = ui.launch {
         val f = ensureInSync(files) ?: return@launch
         val g = chooseGenres(f) ?: return@launch

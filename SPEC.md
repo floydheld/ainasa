@@ -938,14 +938,14 @@ The album button (§14.3, §14.21) chooses **one** album and plays it from the f
 | album listens | sessions (events of the album less than 30 min apart) in which at least 60 % of its songs (at least 3) came up: it was listened to *as an album*. A shuffled mix hardly ever does that. |
 | genres | share of its files per genre; the main genres are the three most common |
 
-**Ranking** ("albums can be sorted like the songs of a mix"): the sorting of §10.1/§10.2 applied to the album figures — load date = first heard, play date = last played, play count = plays per song, esteem; never-played albums get the special values of the table in §10.2; random as there (one random number per album while the screen is open). Ranges: min − 1 / max + 1 for the dates, `max + 1` for plays per song and esteem, as for songs. Ties: artist, year, album. No filter sliders. The rankings of the genre mixes (§10.4) are offered as presets. A **mood** (genres picked like for the genre mix) keeps the albums of which at least a third of the files have one of these genres.
+**Ranking** ("albums can be sorted like the songs of a mix"): the sorting of §10.1/§10.2 applied to the album figures — load date = first heard, play date = last played, play count = plays per song, esteem; never-played albums get the special values of the table in §10.2; random as there (one random number per album while the screen is open). Ranges: min − 1 / max + 1 for the dates, `max + 1` for plays per song and esteem, as for songs. Ties: artist, year, album. No filter sliders. The rankings of the genre mixes (§10.4) are offered as presets. A **genre** choice keeps the albums of which at least a third of the files have one of the chosen genres.
 
-**Proposals**, in this order, three albums each (an album appears only once; the album of the current song never); a group without candidates is left out. `"other proposals"` shows the next three of every group (wrapping around).
+**Proposals**, in this order, three albums each (an album appears only once; the album of the current song never); a group without candidates is left out.
 
 | Group | Candidates | Reason shown |
 |---|---|---|
 | `unfinished` | the album's last session ended 1 h … 10 days ago, had at least 3 of its songs but less than 75 % | `started 2 days ago, 6 of 11 songs still to hear` |
-| `in the mood of the last hours` (`… of the current song` without recent events) | genre vector of the events ≥ 50 % of the last 3 h (each song's first file) plus the current song (weight 2); albums by cosine similarity of their genre shares, at least 0.5 | `fits 87%: [a] [b] [c]`; the header names the three strongest genres |
+| `genres of the last hours` (`… of the current song` without recent events) | genre vector of the events ≥ 50 % of the last 3 h (each song's first file) plus the current song (weight 2); albums by cosine similarity of their genre shares, at least 0.5 | `fits 87%: [a] [b] [c]`; the header names the three strongest genres |
 | `for a <weekday> <part of day>` | parts: early morning 5–8, morning 8–12, midday 12–14, afternoon 14–18, evening 18–22, late evening 22–24, night 0–5, on weekdays or weekends like now. Albums with 6+ plays of which at least 3 fell into that window and at least 1.5 × the share of all music; by lift × ln(1 + plays in window) | `41% of its plays on weekday evenings, all music 12%` |
 | `for <early/mid/late> <month>`, note `in other years` | plays of earlier years within ±14 days of today's day of the year (and older than 60 days): at least 2 different years, or 4+ plays at 2 × the usual share; lift ≥ 1.2; by years × lift | `played around this time in 2017, 2019, 2023` |
 | `half discovered` (note `the album behind a favourite`) | its most played song has 5+ plays, at most half of its songs heard | `you know “Title” (23x), 8 of 12 songs never heard` |
@@ -954,7 +954,7 @@ The album button (§14.3, §14.21) chooses **one** album and plays it from the f
 | `on the rise` | 4+ plays in the last 30 days, at least twice the monthly average before plus 2 | `7 plays in the last 30 days, 1.2 a month before` |
 | `more of <artist>` | the current song's artist's other albums, by esteem | `as an album last 3 months ago` / `never listened to as an album` |
 | `your classics` | plays per song ≥ 1, at least 60 % heard, not played for 30 days; by esteem × plays per song × heard share | `88% esteem, 4.1 plays a song, last 3 months ago` |
-| `never played` (note `N albums`) | albums without events, shuffled anew every day and on "other proposals" | `12 songs, 47 min, never played` |
+| `never played` (note `N albums`) | albums without events, shuffled anew every day | `12 songs, 47 min, never played` |
 
 ---
 
@@ -1495,24 +1495,18 @@ Full screen: the content of today's log file in small text (9 sp), scrolled to t
 
 ### 14.21 Album screen [2026-12-15, owner] (§10.6)
 
-Full screen, opened by the album button of the main screen (no folder → message `"error"` / `"set up a folder first"`). Top: two tab buttons `"proposals"` | `"ranking"` (the open one bold, persisted). While the play events are read: `"reading play events …"`. No full album: a line saying so and what counts as a full album.
+Full screen, opened by the album button of the main screen (no folder → message `"error"` / `"set up a folder first"`). Top to bottom: the count line (`"N full albums"`; in the ranking with genres chosen `"N full albums with [a] [b]"`; `"reading play events …"` while the play events are read), the list, the controls of the open tab, the folder check boxes, and at the bottom the two tab buttons `"proposals"` | `"ranking"` (52 dp, the open one bold, persisted) [2026-12-15, owner: count on top, tabs at the bottom]. No full album: a line saying so and what counts as a full album.
 
-**Album row** (like a song row, §14.5): left `"[ main genres ]"`, artist (`"compilation"` for an empty artist), `"YYYY  album"` (year range as in the albums list; bold, in the folder colours), `"heard N of M songs"` + `", Kx as album"` (or `"M songs"` if never played); right the duration in minutes, `"loaded <rel>"` (`"never played"`), `"played <rel>"`, `"<plays per song>x  <esteem>%"` (one decimal). Below it, 13 sp, the reason of a proposal or the mood share. In short windows (§14.5) two lines: artist with `"heard/songs  esteem%"`, then year and album.
+**Album row** (like a song row, §14.5, with more room above and below for readability: 12 dp, 6 dp in short windows): left `"[ main genres ]"`, artist (`"compilation"` for an empty artist), `"YYYY  album"` (year range as in the albums list; bold, in the folder colours), `"heard N of M songs"` + `", Kx as album"` (or `"M songs"` if never played); right the duration in minutes, `"loaded <rel>"` (`"never played"`), `"played <rel>"`, `"<plays per song>x  <esteem>%"` (one decimal). Below it, 13 sp, the reason of a proposal or the share of the chosen genres (`"80% of its songs [a] [b]"`). In short windows (§14.5) two lines: artist with `"heard/songs  esteem%"`, then year and album.
 
 - **Tap** → play the album: §9.11 with its files in album order (year, album, track, title) and origin `"album: <artist> - <album>"`; the screen closes when the songs were queued. One album at a time: there is no selection.
 - **Long press** → choices with the album's title as header, its figures as message (songs and duration, main genres, heard, first/last heard, plays and the typical song's plays, esteem, most played song, album listens) and its songs as song rows: `"play the album"`, `"show its songs"` (picker drilled into the album, §9.10 link view), `"find, edit, share"` (§9.12 on its files).
 
-**proposals:** a hint line (`"tap: play the album · long press: its figures and songs"`), then the groups of §10.6 with a header each (note at the right) and their albums with the reason; at the bottom `"N full albums"` | `"other proposals"`.
+**proposals:** a hint line (`"tap: play the album · long press: its figures and songs"`), then the groups of §10.6 with a header each (note at the right) and their albums with the reason.
 
-**ranking:** count line `"N full albums"` (`" for the mood"`), the ranked list, then `"ranking: <preset>"` (choices of the genre-mix rankings, §10.4; `"own"` when the sorting matches none) | `"mood"` / `"mood: [a] [b]"` (picker of the primary folder's genres in selector mode; with a mood: polar `"forget"` / `"choose another"`), then the five sort buttons of the mix editor (§14.7 item 7).
+**ranking:** the ranked list, then `"ranking: <preset>"` (choices of the genre-mix rankings, §10.4; `"own"` when the sorting matches none) | `"genre"` / `"genre (N)"`: the genre chooser of "edit genre" (§14.13, without song rows, starting from the chosen genres; ok with none chosen shows all albums again; no further question), then the five sort buttons of the mix editor (§14.7 item 7).
 
 Both tabs: the folder check boxes as in the picker (only with more than one folder), persisted in `AlbumFolders`. Figures and proposals are computed off the main thread and again when the library or the play events change, or the current song changes (proposals).
-
----
-
-## 15. Backup, export, import
-
-All exports go to the **backup folder** (setting; if unset: message `"where to?"` / `"please select a backup folder first"`, for imports `"where from?"`). File names start with a timestamp `yyyy-MM-dd_HH.mm_`. Imports list matching files found recursively in the backup folder (sorted by name) in a choices dialog `"select a backup"` (database files: `"select a db backup"`); nothing found → `"error"` / `"no backups found in backup folder"`.
 
 ### 15.0 Full backup [2026-12-06, owner: "a neat complete backup and restore for easy reinstallation"]
 
