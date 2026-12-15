@@ -111,6 +111,16 @@ class Settings(ctx: Context, private val scope: CoroutineScope) {
     val primaryFolderSetting: String? get() = _prefs.value[K.PrimaryFolder]
     val rejectedFolderSetting: String? get() = _prefs.value[K.RejectedFolder]
 
+    // album mixes (SPEC §14.21)
+    val albumSorting: com.ainasa.domain.Sorting
+        get() = _prefs.value[K.AlbumSorting]?.let {
+            try { com.ainasa.domain.MixDef.json.decodeFromString(com.ainasa.domain.Sorting.serializer(), it) } catch (_: Exception) { null }
+        } ?: com.ainasa.domain.GenreMixes.DEFAULTS.first().second
+    fun setAlbumSorting(s: com.ainasa.domain.Sorting) = set(K.AlbumSorting, com.ainasa.domain.MixDef.json.encodeToString(com.ainasa.domain.Sorting.serializer(), s))
+    val albumTab get() = get(K.AlbumTab, "proposals")
+    val albumFolders: List<String>? get() = _prefs.value[K.AlbumFolders]?.split(';')?.filter { it.isNotEmpty() }
+    fun setAlbumFolders(n: List<String>) = set(K.AlbumFolders, n.joinToString(";"))
+
     // persisted state
     val queueJson: String? get() = _prefs.value[K.Queue]
     val trackPosition: Long get() = get(K.TrackPosition, 0L)
@@ -143,5 +153,8 @@ class Settings(ctx: Context, private val scope: CoroutineScope) {
         val ThemeNight = stringPreferencesKey("ThemeNight")
         val ThemeWidget = stringPreferencesKey("ThemeWidget")
         val ThemeNotification = stringPreferencesKey("ThemeNotification")
+        val AlbumSorting = stringPreferencesKey("AlbumSorting")
+        val AlbumTab = stringPreferencesKey("AlbumTab")
+        val AlbumFolders = stringPreferencesKey("AlbumFolders")
     }
 }

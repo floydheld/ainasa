@@ -17,6 +17,7 @@ import com.ainasa.domain.Mp3
 import com.ainasa.domain.Queries
 import com.ainasa.domain.Selector
 import com.ainasa.domain.Titles
+import com.ainasa.ui.AlbumScreen
 import com.ainasa.ui.BedtimeScreen
 import com.ainasa.ui.BtManagerScreen
 import com.ainasa.ui.Choice
@@ -82,6 +83,14 @@ class Flows(private val core: PlayerCore) {
     fun openMixEditor(mix: MixDef?) = ui.open("mixeditor") { close -> MixEditorScreen(mix, close) }
 
     fun openFolderManager() = ui.open("folders") { close -> FolderManagerScreen(close) }
+
+    /** the album button (SPEC §14.21) */
+    fun openAlbums() {
+        if (lib.folders.isEmpty()) {
+            ui.launch { ui.message("error", "set up a folder first") }; return
+        }
+        ui.open("albummix") { close -> AlbumScreen(close) }
+    }
 
     fun menu() = ui.launch {
         val state = core.bedState.value.label

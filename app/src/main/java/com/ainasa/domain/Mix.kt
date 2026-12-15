@@ -177,19 +177,19 @@ class MixEngine(private val random: () -> Double = { Math.random() }) {
         return Result(ranked.sortedWith(order), r, b)
     }
 
-    /**
-     * sort factor per SPEC §10.2 table. [specialPlus]/[specialMinus]: value for the special case
-     * (never played / esteem 0) with +1 / -1.
-     */
-    private fun factor(dir: Int, min: Double?, max: Double?, v: Double, special: Boolean, specialPlus: Double, specialMinus: Double): Double {
-        if (dir == 0 || min == null || max == null) return 1.0
-        val span = max - min
-        if (span == 0.0) return 1.0
-        if (special) return if (dir > 0) specialPlus else specialMinus
-        return if (dir > 0) 1 - (max - v) / span else (max - v) / span
-    }
-
     companion object {
         const val LIMIT = 84
+
+        /**
+         * sort factor per SPEC §10.2 table. [specialPlus]/[specialMinus]: value for the special case
+         * (never played / esteem 0) with +1 / -1.
+         */
+        fun factor(dir: Int, min: Double?, max: Double?, v: Double, special: Boolean, specialPlus: Double, specialMinus: Double): Double {
+            if (dir == 0 || min == null || max == null) return 1.0
+            val span = max - min
+            if (span == 0.0) return 1.0
+            if (special) return if (dir > 0) specialPlus else specialMinus
+            return if (dir > 0) 1 - (max - v) / span else (max - v) / span
+        }
     }
 }

@@ -113,19 +113,25 @@ object Queries {
 
     private val albumRowOrder: Comparator<AlbumRow> = cmp<AlbumRow> { it.artist }.thenBy { it.firstYear }.then(cmp { it.album })
 
-    /** albums with compilation detection (groups of < 4 files merged by album name) */
-    fun albums(lib: Lib, folders: Collection<String>, mode: AlbumMode): List<AlbumRow> {
+    /** albums with compilation detection (groups of < 4 files merged by album name), each with its files */
+    fun albumGroups(lib: Lib, folders: Collection<String>): List<Pair<AlbumRow, List<Mp3>>> {
         val byArtistAlbum = lib.filesIn(folders).groupBy { it.artist.lowercase() to it.album.lowercase() }
-        val rows = ArrayList<AlbumRow>()
+        val rows = ArrayList<Pair<AlbumRow, List<Mp3>>>()
         val small = HashMap<String, MutableList<Mp3>>()
         for ((_, g) in byArtistAlbum) {
             if (g.size < 4) small.getOrPut(g.first().album.lowercase()) { ArrayList() }.addAll(g)
-            else rows.add(albumRow(g.first().artist, g))
+            else rows.add(albumRow(g.first().artist, g) to g)
         }
         for ((_, g) in small) {
             val artists = g.map { it.artist.lowercase() }.distinct()
-            rows.add(albumRow(if (artists.size > 1) "" else g.first().artist, g))
+            rows.add(albumRow(if (artists.size > 1) "" else g.first().artist, g) to g)
         }
+        return rows
+    }
+
+    /** albums with compilation detection (groups of < 4 files merged by album name) */
+    fun albums(lib: Lib, folders: Collection<String>, mode: AlbumMode): List<AlbumRow> {
+        val rows = albumGroups(lib, folders).map { it.first }
         val filtered = when (mode) {
             AlbumMode.ALL -> rows
             AlbumMode.FULL -> rows.filter { isFullAlbum(it.fileCount, it.maxTrack) }

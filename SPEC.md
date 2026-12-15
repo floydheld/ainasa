@@ -488,6 +488,7 @@ Search terms are always bound as parameters with `LIKE '%' || ? || '%'` and prop
 | ColorPlaylistCurrentMp3 | background of the current queue row | `#EEEEEE` (light theme) |
 | ColorPickaHeaderBackground | background of list section headers and of the selected row in the comparer | `#F4F4F4` (light theme) |
 | PrimaryFolder / RejectedFolder [NEW] | see §3.1 | `library` / `rejected` |
+| AlbumFolders / AlbumSorting / AlbumTab [2026-12-15] | album screen (§14.21): folder filter (names joined by `;`), sorting of the ranking (§10.5 `sorting` JSON), open tab | primary folder / `best` / `proposals` |
 | MaxPlaylistHistory | queue entries kept before the current one | 22 (constant) |
 | alarm / bedtime state | §11.8 | — |
 
@@ -504,7 +505,7 @@ The queue (ordered list of file ids with their origin labels) and the current in
 - One linear queue of files. Each entry carries an **origin** label (text saying where it came from; shown as section header in the queue screen and on the main screen). An entry can occur several times.
 - A *current* entry. Entries before it are **history**; at most 22 history entries are kept — older ones are dropped whenever entries are added.
 - There is no shuffle and no repeat-all. A `loop` flag (repeat current track) exists internally; each loop iteration counts as a new start for the tracker.
-- Origin labels used: `"picked by Artist|Album|Title|Genre"`, `"mix: <name>"`, `"nameless mix"`, `"<ranking>: [genre], [genre]"` (genre mix), `"mix: lullaby"`, `"mix: alarm"`, and for a restored bedtime queue the original origins (enasa wrote `"origins not Restored"` — defect).
+- Origin labels used: `"picked by Artist|Album|Title|Genre"`, `"mix: <name>"`, `"nameless mix"`, `"<ranking>: [genre], [genre]"` (genre mix), `"album: <artist> - <album>"` (album button, §14.21; a compilation without artist), `"mix: lullaby"`, `"mix: alarm"`, and for a restored bedtime queue the original origins (enasa wrote `"origins not Restored"` — defect).
 
 ### 7.2 Queue operations
 
@@ -920,6 +921,41 @@ enasa re-creates these seven on every press of the button; ainasa seeds them onc
 
 Mixes refer to folders by name and to content by text, so they survive re-imports of the library; a mix whose folders or selectors match nothing is simply empty.
 
+### 10.6 Album mixes [2026-12-15, owner: "I want to listen to albums more"]
+
+The album button (§14.3, §14.21) chooses **one** album and plays it from the first track to the last. It works on **full albums** only: groups of the albums list (§5.4, with its compilation detection) that have a name and pass the full-album heuristic; loose songs and nameless albums are left out. The folders are the primary folder unless chosen otherwise (setting `AlbumFolders`).
+
+**Album figures**, made from the play events of its songs (a song with several files in the album counts once; a *play* is an event of at least the play-event limit):
+
+| Figure | Meaning |
+|---|---|
+| songs | distinct songs; duration = sum of their durations |
+| heard | songs with at least one play |
+| load date | the first event of any of its songs ("first heard"); none = never played |
+| play date | the last play of any of its songs |
+| plays per song | the **median** of its songs' plays, never-played songs included: how often its typical song was heard, whatever its length; one song played a lot does not lift it [owner 2026-12-15] |
+| esteem | the **median** of its songs' esteems (§3.6), of the songs with events: a song heard very often does not decide it [owner 2026-12-15] |
+| album listens | sessions (events of the album less than 30 min apart) in which at least 60 % of its songs (at least 3) came up: it was listened to *as an album*. A shuffled mix hardly ever does that. |
+| genres | share of its files per genre; the main genres are the three most common |
+
+**Ranking** ("albums can be sorted like the songs of a mix"): the sorting of §10.1/§10.2 applied to the album figures — load date = first heard, play date = last played, play count = plays per song, esteem; never-played albums get the special values of the table in §10.2; random as there (one random number per album while the screen is open). Ranges: min − 1 / max + 1 for the dates, `max + 1` for plays per song and esteem, as for songs. Ties: artist, year, album. No filter sliders. The rankings of the genre mixes (§10.4) are offered as presets. A **mood** (genres picked like for the genre mix) keeps the albums of which at least a third of the files have one of these genres.
+
+**Proposals**, in this order, three albums each (an album appears only once; the album of the current song never); a group without candidates is left out. `"other proposals"` shows the next three of every group (wrapping around).
+
+| Group | Candidates | Reason shown |
+|---|---|---|
+| `unfinished` | the album's last session ended 1 h … 10 days ago, had at least 3 of its songs but less than 75 % | `started 2 days ago, 6 of 11 songs still to hear` |
+| `in the mood of the last hours` (`… of the current song` without recent events) | genre vector of the events ≥ 50 % of the last 3 h (each song's first file) plus the current song (weight 2); albums by cosine similarity of their genre shares, at least 0.5 | `fits 87%: [a] [b] [c]`; the header names the three strongest genres |
+| `for a <weekday> <part of day>` | parts: early morning 5–8, morning 8–12, midday 12–14, afternoon 14–18, evening 18–22, late evening 22–24, night 0–5, on weekdays or weekends like now. Albums with 6+ plays of which at least 3 fell into that window and at least 1.5 × the share of all music; by lift × ln(1 + plays in window) | `41% of its plays on weekday evenings, all music 12%` |
+| `for <early/mid/late> <month>`, note `in other years` | plays of earlier years within ±14 days of today's day of the year (and older than 60 days): at least 2 different years, or 4+ plays at 2 × the usual share; lift ≥ 1.2; by years × lift | `played around this time in 2017, 2019, 2023` |
+| `half discovered` (note `the album behind a favourite`) | its most played song has 5+ plays, at most half of its songs heard | `you know “Title” (23x), 8 of 12 songs never heard` |
+| `forgotten favourites` | plays per song at least the 75th percentile of played albums and at least 1.5, not played for 180 days | `3.4 plays a song, last heard 2 years ago` |
+| `anniversaries` | first heard within ±7 days of this day 1+ years ago; or released (one distinct year) a multiple of 5 years ago, at least 10 | `first heard 6 years ago this week` / `released 2001, 25 years ago` |
+| `on the rise` | 4+ plays in the last 30 days, at least twice the monthly average before plus 2 | `7 plays in the last 30 days, 1.2 a month before` |
+| `more of <artist>` | the current song's artist's other albums, by esteem | `as an album last 3 months ago` / `never listened to as an album` |
+| `your classics` | plays per song ≥ 1, at least 60 % heard, not played for 30 days; by esteem × plays per song × heard share | `88% esteem, 4.1 plays a song, last 3 months ago` |
+| `never played` (note `N albums`) | albums without events, shuffled anew every day and on "other proposals" | `12 songs, 47 min, never played` |
+
 ---
 
 ## 11. Bedtime (enasa: StateManaga + Sleepa)
@@ -1192,7 +1228,7 @@ Top to bottom:
 6. Row of three equal icon buttons: previous, play/pause (icon reflects state), next.
 7. Row: elapsed time `m:ss` left, remaining time `-m:ss` right (18 sp).
 8. Seek bar, full width, maximum = duration in seconds; dragging seeks continuously; disabled without a song.
-9. Row of icon buttons (48 dp), centred: **find** (§9.12 find), **edit** (§9.12 edit; long press → edit and move), **share** (§9.12 share), **genre mix** (below).
+9. Row of icon buttons (48 dp): **find** (§9.12 find), **edit** (§9.12 edit; long press → edit and move), **share** (§9.12 share), centred in the room the next two leave; at the right **genre mix** (below) and [2026-12-15] **album** (album icon; §14.21).
 10. Status icon row (each shown only while true): [NEW] bedtime state icon (lullaby/sleeping → `lullaby`, alarm → `alarm`); speaker connected; headphones connected (per `icon` of the connected device, §12.1); (reserved for D-4: at home, remote link).
 11. Origin of the current entry (17 sp).
 12. `"N songs left, next:"` or `"no song to come"`; below it the next entry as `artist - NN.  title` (single line); at the right the **queue button** (opens §14.6).
@@ -1217,7 +1253,7 @@ The main screen must work in any reasonable window, down to the Galaxy Z Flip's 
 4. elapsed and remaining time left and right of the seek bar, in one row;
 5. the statistics as **one line** `"loaded <span>, played <span>, Nx E%"` (§3.2 spans without "ago"; `"never played"`) in a full-width bordered box, tap → play-event editor, beside a small tracker button (56 dp wide); the status icons (item 10) move to the left of that box;
 6. no origin line (item 11);
-7. no next song's title (item 12): `"N left"` and the queue button join the row of find/edit/share/genre mix (left-aligned).
+7. no next song's title (item 12): `"N\nleft"` (13 sp) and the queue button join the row of find/edit/share/genre mix/album; the buttons share the width (at most 56 dp each), so the row fits 360 dp.
 
 If even step 7 does not fit, it is scaled down uniformly to fit, at most to 70 %; below that it scrolls.
 
@@ -1456,6 +1492,21 @@ Dialog listing the newly found files as song rows (all of them, scrollable) with
 ### 14.20 Log viewer
 
 Full screen: the content of today's log file in small text (9 sp), scrolled to the end, refreshed every 5 s while visible, with a `"refresh"` button. (In enasa this is the remainder of the "manage webserver" screen, which also has an IP-address line, a disabled MQTT switch, a status line and a sessions line — they return with D-4.)
+
+### 14.21 Album screen [2026-12-15, owner] (§10.6)
+
+Full screen, opened by the album button of the main screen (no folder → message `"error"` / `"set up a folder first"`). Top: two tab buttons `"proposals"` | `"ranking"` (the open one bold, persisted). While the play events are read: `"reading play events …"`. No full album: a line saying so and what counts as a full album.
+
+**Album row** (like a song row, §14.5): left `"[ main genres ]"`, artist (`"compilation"` for an empty artist), `"YYYY  album"` (year range as in the albums list; bold, in the folder colours), `"heard N of M songs"` + `", Kx as album"` (or `"M songs"` if never played); right the duration in minutes, `"loaded <rel>"` (`"never played"`), `"played <rel>"`, `"<plays per song>x  <esteem>%"` (one decimal). Below it, 13 sp, the reason of a proposal or the mood share. In short windows (§14.5) two lines: artist with `"heard/songs  esteem%"`, then year and album.
+
+- **Tap** → play the album: §9.11 with its files in album order (year, album, track, title) and origin `"album: <artist> - <album>"`; the screen closes when the songs were queued. One album at a time: there is no selection.
+- **Long press** → choices with the album's title as header, its figures as message (songs and duration, main genres, heard, first/last heard, plays and the typical song's plays, esteem, most played song, album listens) and its songs as song rows: `"play the album"`, `"show its songs"` (picker drilled into the album, §9.10 link view), `"find, edit, share"` (§9.12 on its files).
+
+**proposals:** a hint line (`"tap: play the album · long press: its figures and songs"`), then the groups of §10.6 with a header each (note at the right) and their albums with the reason; at the bottom `"N full albums"` | `"other proposals"`.
+
+**ranking:** count line `"N full albums"` (`" for the mood"`), the ranked list, then `"ranking: <preset>"` (choices of the genre-mix rankings, §10.4; `"own"` when the sorting matches none) | `"mood"` / `"mood: [a] [b]"` (picker of the primary folder's genres in selector mode; with a mood: polar `"forget"` / `"choose another"`), then the five sort buttons of the mix editor (§14.7 item 7).
+
+Both tabs: the folder check boxes as in the picker (only with more than one folder), persisted in `AlbumFolders`. Figures and proposals are computed off the main thread and again when the library or the play events change, or the current song changes (proposals).
 
 ---
 

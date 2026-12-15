@@ -137,19 +137,7 @@ fun MixEditorScreen(initial: MixDef?, close: (Any?) -> Unit) {
             mix = mix.copy(filterFactors = ff.copy(minEsteem = lo, maxEsteem = hi))
         }
         // sorting
-        val so = mix.sorting
-        fun cyc(v: Int) = when (v) { 0 -> 1; 1 -> -1; else -> 0 }
-        fun arrow(v: Int) = when (v) { 1 -> " ↑"; -1 -> " ↓"; else -> "" }
-        Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
-            Bttn("load\ndate" + arrow(so.sortByLoadDate), Modifier.weight(1f).fillMaxHeight(), size = 13.sp) { mix = mix.copy(sorting = so.copy(sortByLoadDate = cyc(so.sortByLoadDate))) }
-            Bttn("play\ndate" + arrow(so.sortByPlayDate), Modifier.weight(1f).fillMaxHeight(), size = 13.sp) { mix = mix.copy(sorting = so.copy(sortByPlayDate = cyc(so.sortByPlayDate))) }
-            Bttn("play\ncount" + arrow(so.sortByPlayCount), Modifier.weight(1f).fillMaxHeight(), size = 13.sp) { mix = mix.copy(sorting = so.copy(sortByPlayCount = cyc(so.sortByPlayCount))) }
-            Bttn("esteem" + arrow(so.sortByEsteem), Modifier.weight(1f).fillMaxHeight(), size = 13.sp) { mix = mix.copy(sorting = so.copy(sortByEsteem = cyc(so.sortByEsteem))) }
-            val r = so.sortRandomly
-            Bttn("random" + (if (r >= 0.4) " ↑" else if (r > 0.0) " ↓" else ""), Modifier.weight(1f).fillMaxHeight(), size = 13.sp) {
-                mix = mix.copy(sorting = so.copy(sortRandomly = if (r == 0.0) 0.2 else if (r < 0.3) 0.4 else 0.0))
-            }
-        }
+        SortButtons(mix.sorting) { mix = mix.copy(sorting = it) }
         Row {
             Bttn("load", Modifier.weight(1f)) {
                 g.ui.launch {

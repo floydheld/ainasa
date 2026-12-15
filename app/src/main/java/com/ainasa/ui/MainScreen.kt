@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
@@ -161,8 +162,8 @@ fun MainScreen(modifier: Modifier = Modifier) {
     }
 
     @Composable
-    fun ToolButton(res: Int, onLong: (() -> Unit)? = null, onClick: () -> Unit) =
-        IconBttn(res, Modifier.size(48.dp), iconSize = 32.dp, gap = 0.dp, onLong = onLong, onClick = onClick)
+    fun ToolButton(res: Int, modifier: Modifier = Modifier.size(48.dp), onLong: (() -> Unit)? = null, onClick: () -> Unit) =
+        IconBttn(res, modifier, iconSize = 32.dp, gap = 0.dp, onLong = onLong, onClick = onClick)
 
     @Composable
     fun Tools() {
@@ -245,30 +246,31 @@ fun MainScreen(modifier: Modifier = Modifier) {
                 Seek(Modifier.offset(y = (-6).dp), 40.dp)
             }
 
-            // 9: find, edit (long press: edit and move), share - centred on edit; genre mix further right.
-            // Without the next song's line: songs left and the queue button join this row.
+            // 9: find, edit (long press: edit and move), share - centred in the room the genre-mix and album
+            // buttons leave at the right. Without the next song's line: songs left and the queue button join
+            // this row, all buttons share the width (the cover screen has just room for them).
             gap(9)
             if (f.noNext) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    ToolButton(R.drawable.find) { need { core.flows.findMenu(listOf(m!!)) } }
-                    Spacer(Modifier.width(4.dp))
-                    ToolButton(R.drawable.edit, onLong = { if (m != null) core.flows.editAndMove(listOf(m)) }) { need { core.flows.editMenu(listOf(m!!)) } }
-                    Spacer(Modifier.width(4.dp))
-                    ToolButton(R.drawable.share) { need { core.flows.shareMenu(listOf(m!!)) } }
-                    Spacer(Modifier.width(12.dp))
-                    ToolButton(R.drawable.genre) { core.flows.genreMix() }
-                    Txt("${q.left} left", 15.sp, modifier = Modifier.weight(1f).padding(horizontal = 4.dp), align = TextAlign.Center)
-                    ToolButton(R.drawable.playlist) { core.flows.openQueue() }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val b = Modifier.weight(1f).widthIn(max = 56.dp).height(48.dp)
+                    ToolButton(R.drawable.find, b) { need { core.flows.findMenu(listOf(m!!)) } }
+                    ToolButton(R.drawable.edit, b, onLong = { if (m != null) core.flows.editAndMove(listOf(m)) }) { need { core.flows.editMenu(listOf(m!!)) } }
+                    ToolButton(R.drawable.share, b) { need { core.flows.shareMenu(listOf(m!!)) } }
+                    Spacer(Modifier.width(6.dp))
+                    ToolButton(R.drawable.genre, b) { core.flows.genreMix() }
+                    ToolButton(R.drawable.album, b) { core.flows.openAlbums() }
+                    Txt("${q.left}\nleft", 13.sp, modifier = Modifier.weight(0.8f), align = TextAlign.Center, maxLines = 2)
+                    ToolButton(R.drawable.playlist, b) { core.flows.openQueue() }
                 }
             } else {
-                Box(Modifier.fillMaxWidth()) {
-                    Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
-                        // the genre-mix button is outside the centred group: balance it with an empty space on the left
-                        Spacer(Modifier.width(48.dp + 35.dp))
-                        Tools()
-                        Spacer(Modifier.width(35.dp))
-                        ToolButton(R.drawable.genre) { core.flows.genreMix() }
-                    }
+                // find, edit, share centred in the room the genre-mix and album buttons leave at the right
+                Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.weight(1f))
+                    Tools()
+                    Spacer(Modifier.weight(1f))
+                    ToolButton(R.drawable.genre) { core.flows.genreMix() }
+                    Spacer(Modifier.width(6.dp))
+                    ToolButton(R.drawable.album) { core.flows.openAlbums() }
                 }
             }
 
