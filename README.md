@@ -1,6 +1,6 @@
 # ainasa
 
-An Android music player for a local library of audio files, built around listening history. It is the Kotlin rewrite of *enasa*, a player kept since 2006 (Java, then Xamarin/C#); [SPEC.md](SPEC.md) describes it in full.
+An Android music player for a local library of audio files, built around listening history. It is the Kotlin rewrite of *enasa*, a player kept since 2006 (Java, then Xamarin/C#). The specification it was built from is archived in [archive/SPEC.md](archive/SPEC.md).
 
 - Library of folders on the phone (MP3, FLAC, Ogg Vorbis, Opus, M4A), tags read and written, genres as free mood tags
 - Every play is recorded: when, and how much of the song was heard; songs are picked by play count, last play, load date and esteem

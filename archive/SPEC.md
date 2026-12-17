@@ -1,5 +1,7 @@
 # ainasa — specification
 
+> **Archived 2026-12-17.** This is the specification ainasa was built from (2026-11) with the changes made up to 1.1-beta4. It is no longer kept up to date: the code is the reference now. The `SPEC §…` references in the code point here.
+
 Rewrite of the Android music player **enasa** in Kotlin.
 Reference version: snapshot `original/enasa latest 2026.zip` (project `enasa2`, Xamarin.Android/C#, sources 2019–2024).
 
