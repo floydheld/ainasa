@@ -68,13 +68,68 @@ class AlbumsTest {
         assertEquals(0, Albums.esteem(listOf(emptyList()), 84))
     }
 
+    /** album X (songs 101-110, tracks 1-10) and the album listens found in [events] */
+    private fun listensOf(events: List<Ev>): List<Long> {
+        val files = album("A", "X", 10, 100) + album("B", "Other", 6, 900)
+        return Albums.build(lib(files), listOf("library"), events.sortedBy { it.date }, 84).first { it.row.album == "X" }.listens
+    }
+
+    /** songs played one after the other, 4 minutes apart */
+    private fun inARow(vararg songs: Long, start: Long = now - 10 * day) = songs.mapIndexed { i, s -> Ev(s, start + i * 4 * min, 100) }
+
     @Test
-    fun shuffleIsNoAlbumListen() {
-        // the same six songs, but hours apart, as a shuffled mix plays them
-        val events = (101L..106L).mapIndexed { i, s -> Ev(s, now - 10 * day + i * 2 * 3_600_000L, 100) }
-        assertEquals(emptyList<Long>(), Albums.listens(events, 10))
+    fun albumListenInTrackOrder() {
         assertEquals(6, Albums.listenSongs(10))
         assertEquals(3, Albums.listenSongs(4))
+        val start = now - 10 * day
+        // all ten in order
+        assertEquals(listOf(start), listensOf(inARow(101, 102, 103, 104, 105, 106, 107, 108, 109, 110)))
+        // skipping and jumping ahead is fine: 7 of 10, in order
+        assertEquals(listOf(start), listensOf(inARow(101, 102, 104, 105, 108, 109, 110)))
+        // one other song in the middle is fine (song 901 is on the other album)
+        assertEquals(listOf(start), listensOf(inARow(101, 102, 103, 901, 104, 105, 106)))
+        // a song heard twice is fine
+        assertEquals(listOf(start), listensOf(inARow(101, 102, 102, 103, 104, 105, 106)))
+        // one song out of place among eight: 7 of 8 in order is enough
+        assertEquals(listOf(start), listensOf(inARow(101, 102, 103, 105, 104, 106, 107, 108)))
+    }
+
+    @Test
+    fun noAlbumListen() {
+        // the album shuffled
+        assertEquals(emptyList<Long>(), listensOf(inARow(105, 102, 109, 101, 107, 103, 110, 104)))
+        // interleaved with other songs, as a mix plays them (songs 1001.. are on no album)
+        assertEquals(emptyList<Long>(), listensOf(inARow(101, 1001, 102, 1002, 103, 1003, 104, 1004, 105, 1005, 106, 1006)))
+        // two other songs in the middle end the run: 3 + 4 songs, neither reaches 6
+        assertEquals(emptyList<Long>(), listensOf(inARow(101, 102, 103, 1001, 1002, 104, 105, 106, 107)))
+        // in order, but hours apart
+        assertEquals(emptyList<Long>(), listensOf((101L..106L).mapIndexed { i, sg -> Ev(sg, now - 10 * day + i * 2 * 3_600_000L, 100) }))
+        // too little of it
+        assertEquals(emptyList<Long>(), listensOf(inARow(101, 102, 103, 104, 105)))
+    }
+
+    @Test
+    fun aSongOnTwoAlbums() {
+        // songs 101-103 are on album X and, as tracks 1-3, on a compilation with three songs of another artist
+        val x = album("A", "X", 6, 100)
+        val comp = x.take(3).mapIndexed { i, m -> m.copy(id = 500L + i, album = "Best Of", filename = "c$i") } +
+            album("C", "Best Of", 3, 300).map { it.copy(track = it.track + 3) }
+        val a = Albums.build(lib(x + comp), listOf("library"), inARow(101, 102, 103, 104, 105, 106), 84).associateBy { it.row.album }
+        assertEquals(1, a.getValue("X").listens.size)
+        // the compilation had a run of its first three songs, ended by two others: half of it, no listen
+        val c = a.getValue("Best Of")
+        assertEquals("", c.row.artist)
+        assertEquals(1, c.runs.size)
+        assertEquals(0, c.listens.size)
+    }
+
+    @Test
+    fun inOrder() {
+        assertTrue(Albums.inOrder(listOf(1, 2, 3, 5, 9)))
+        assertTrue(Albums.inOrder(listOf(1, 2, 2, 3)))
+        assertTrue(!Albums.inOrder(listOf(3, 1, 2)))
+        assertTrue(!Albums.inOrder(listOf(5, 2, 9, 1, 7)))
+        assertTrue(Albums.inOrder(listOf(1, 2, 3, 5, 4, 6, 7, 8))) // 7 of 8
     }
 
     @Test

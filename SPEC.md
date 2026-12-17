@@ -935,7 +935,8 @@ The album button (§14.3, §14.21) chooses **one** album and plays it from the f
 | play date | the last play of any of its songs |
 | plays per song | the **median** of its songs' plays, never-played songs included: how often its typical song was heard, whatever its length; one song played a lot does not lift it [owner 2026-12-15] |
 | esteem | the **median** of its songs' esteems (§3.6), of the songs with events: a song heard very often does not decide it [owner 2026-12-15] |
-| album listens | sessions (events of the album less than 30 min apart) in which at least 60 % of its songs (at least 3) came up: it was listened to *as an album*. A shuffled mix hardly ever does that. |
+| runs | [owner 2026-12-17] in the stream of **all** play events (oldest first): the album's songs one after the other, less than 30 min apart, with at most **one** other song inside (a second one ends the run); kept with 3+ different songs and only when **roughly in track order**: the longest non-decreasing sequence of their track numbers is at least 80 % of the run (skipping and jumping ahead are fine, a repeat too, shuffling is not). A song on two albums (album and compilation) runs on both. |
+| album listens | runs with at least 60 % of its songs (at least 3): it was listened to *as an album*. A shuffled album or one interleaved with other songs does not count. |
 | genres | share of its files per genre; the main genres are the three most common |
 
 **Ranking** ("albums can be sorted like the songs of a mix"): the sorting of §10.1/§10.2 applied to the album figures — load date = first heard, play date = last played, play count = plays per song, esteem; never-played albums get the special values of the table in §10.2; random as there (one random number per album while the screen is open). Ranges: min − 1 / max + 1 for the dates, `max + 1` for plays per song and esteem, as for songs. Ties: artist, year, album. No filter sliders. The rankings of the genre mixes (§10.4) are offered as presets. A **genre** choice keeps the albums of which at least a third of the files have one of the chosen genres.
@@ -944,7 +945,7 @@ The album button (§14.3, §14.21) chooses **one** album and plays it from the f
 
 | Group | Candidates | Reason shown |
 |---|---|---|
-| `unfinished` | the album's last session ended 1 h … 10 days ago, had at least 3 of its songs but less than 75 % | `started 2 days ago, 6 of 11 songs still to hear` |
+| `unfinished` | the album's last run (in track order) ended 1 h … 10 days ago, with less than 75 % of its songs | `started 2 days ago, 6 of 11 songs still to hear` |
 | `genres of the last hours` (`… of the current song` without recent events) | genre vector of the events ≥ 50 % of the last 3 h (each song's first file) plus the current song (weight 2); albums by cosine similarity of their genre shares, at least 0.5 | `fits 87%: [a] [b] [c]`; the header names the three strongest genres |
 | `for a <weekday> <part of day>` | parts: early morning 5–8, morning 8–12, midday 12–14, afternoon 14–18, evening 18–22, late evening 22–24, night 0–5, on weekdays or weekends like now. Albums with 6+ plays of which at least 3 fell into that window and at least 1.5 × the share of all music; by lift × ln(1 + plays in window) | `41% of its plays on weekday evenings, all music 12%` |
 | `for <early/mid/late> <month>`, note `in other years` | plays of earlier years within ±14 days of today's day of the year (and older than 60 days): at least 2 different years, or 4+ plays at 2 × the usual share; lift ≥ 1.2; by years × lift | `played around this time in 2017, 2019, 2023` |

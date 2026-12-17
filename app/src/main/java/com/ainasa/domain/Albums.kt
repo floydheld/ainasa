@@ -37,7 +37,9 @@ class AlbumStat(
     val esteem: Int,
     /** plays of its typical song: the median of its songs' plays, never-played songs included */
     val perSong: Double,
-    /** the times it was listened to as an album (see [Albums.listens]): start of each listen */
+    /** its runs (see [Albums.runs]) of 3+ songs roughly in track order, oldest first */
+    val runs: List<List<Ev>>,
+    /** the times it was listened to as an album: start of each run with 60 % of its songs (see [Albums.isListen]) */
     val listens: List<Long>,
     /** lowercase genre → share of its files that have it */
     val genres: Map<String, Double>,
@@ -70,19 +72,33 @@ object Albums {
     const val DAY = EventStats.DAY
     private const val HOUR = 3_600_000L
 
-    /** events of one album closer than this belong to one listening session */
+    /** an album's songs closer than this follow each other in a run */
     const val SESSION_GAP = 30 * 60_000L
+
+    /** other songs a run may have inside it (one added in the middle) */
+    const val MAX_OTHERS = 1
 
     /** the full albums of [folders] (SPEC §5.4 heuristic, with a name) and their figures */
     fun build(lib: Lib, folders: Collection<String>, events: List<Ev>, limit: Int): List<AlbumStat> {
         val bySong = events.groupBy { it.songId }
-        return Queries.albumGroups(lib, folders)
+        val groups = Queries.albumGroups(lib, folders)
             .filter { (r, _) -> r.album.isNotEmpty() && Queries.isFullAlbum(r.fileCount, r.maxTrack) }
-            .map { (r, fs) -> stat(r, fs.sortedWith(Queries.albumOrder), bySong, limit) }
+            .map { (r, fs) -> r to fs.sortedWith(Queries.albumOrder) }
+        // the albums each song is on (a song can be on an album and a compilation)
+        val albumsOf = HashMap<Long, IntArray>()
+        for ((i, g) in groups.withIndex()) for (id in g.second.map { it.songId }.distinct()) {
+            albumsOf[id] = (albumsOf[id] ?: IntArray(0)) + i
+        }
+        val runs = runs(events) { albumsOf[it] }
+        return groups.mapIndexed { i, (r, fs) -> stat(r, fs, bySong, limit, runs[i].orEmpty()) }
     }
 
-    fun stat(row: Queries.AlbumRow, files: List<Mp3>, bySong: Map<Long, List<Ev>>, limit: Int): AlbumStat {
+    /** [runs] are the album's runs in the stream of all play events (see [runs]) */
+    fun stat(row: Queries.AlbumRow, files: List<Mp3>, bySong: Map<Long, List<Ev>>, limit: Int, runs: List<List<Ev>>): AlbumStat {
         val songIds = files.map { it.songId }.distinct()
+        val trackOf = HashMap<Long, Int>()
+        for (m in files) trackOf[m.songId] = minOf(trackOf[m.songId] ?: Int.MAX_VALUE, m.track)
+        val ordered = runs.filter { r -> inOrder(r.map { trackOf[it.songId] ?: 0 }) }
         val evs = songIds.flatMap { bySong[it].orEmpty() }.sortedBy { it.date }
         val playsBySong = songIds.associateWith { id -> bySong[id].orEmpty().count { it.pct >= limit } }
         val genreCount = HashMap<String, Int>()
@@ -101,7 +117,8 @@ object Albums {
             plays = playsBySong.values.sum(),
             esteem = esteem(songIds.map { id -> bySong[id].orEmpty() }, limit),
             perSong = median(playsBySong.values.map { it.toDouble() }),
-            listens = listens(evs, songIds.size),
+            runs = ordered,
+            listens = ordered.filter { isListen(it, songIds.size) }.map { it.first().date },
             genres = genreCount.mapValues { it.value.toDouble() / files.size },
             genreNames = names,
             topSong = top?.let { (id, n) -> files.first { it.songId == id } to n },
@@ -123,29 +140,60 @@ object Albums {
         return if (s.size % 2 == 1) s[m] else (s[m - 1] + s[m]) / 2
     }
 
-    /** sessions: runs of events with less than [SESSION_GAP] between them */
-    fun sessions(evs: List<Ev>): List<List<Ev>> {
-        val out = ArrayList<List<Ev>>()
-        var cur = ArrayList<Ev>()
-        for (e in evs) {
-            if (cur.isNotEmpty() && e.date - cur.last().date > SESSION_GAP) {
-                out.add(cur); cur = ArrayList()
-            }
-            cur.add(e)
+    /**
+     * the runs of each album: its songs played one after the other in the stream of all play events
+     * (oldest first), less than [SESSION_GAP] apart, with at most [MAX_OTHERS] other song inside.
+     * Only runs of 3+ different songs are kept. [albumsOf] gives the albums (indexes) a song is on.
+     */
+    fun runs(events: List<Ev>, albumsOf: (Long) -> IntArray?): Map<Int, List<List<Ev>>> {
+        class Open(val events: ArrayList<Ev>, var last: Long, var others: Int)
+        val open = HashMap<Int, Open>()
+        val out = HashMap<Int, MutableList<List<Ev>>>()
+        fun close(a: Int) {
+            val o = open.remove(a) ?: return
+            if (o.events.map { it.songId }.distinct().size >= 3) out.getOrPut(a) { ArrayList() }.add(o.events)
         }
-        if (cur.isNotEmpty()) out.add(cur)
+        for (e in events) {
+            val mine = albumsOf(e.songId)
+            if (open.isNotEmpty()) for (a in open.keys.toList()) {
+                val o = open.getValue(a)
+                when {
+                    e.date - o.last > SESSION_GAP -> close(a)
+                    mine != null && a in mine -> { o.events.add(e); o.last = e.date }
+                    ++o.others > MAX_OTHERS -> close(a)
+                }
+            }
+            if (mine != null) for (a in mine) if (a !in open) open[a] = Open(arrayListOf(e), e.date, 0)
+        }
+        for (a in open.keys.toList()) close(a)
         return out
     }
 
-    /** songs needed for a session to count as listening to the album */
+    /**
+     * roughly in track order: at least 80 % of the songs of a run in rising track order (the longest
+     * such sequence), so skipping and jumping ahead are fine, shuffling is not
+     */
+    fun inOrder(tracks: List<Int>): Boolean {
+        if (tracks.isEmpty()) return false
+        // longest non-decreasing subsequence, O(n log n)
+        val tails = ArrayList<Int>()
+        for (t in tracks) {
+            var lo = 0
+            var hi = tails.size
+            while (lo < hi) {
+                val mid = (lo + hi) / 2
+                if (tails[mid] <= t) lo = mid + 1 else hi = mid
+            }
+            if (lo == tails.size) tails.add(t) else tails[lo] = t
+        }
+        return tails.size >= ceil(tracks.size * 0.8 - 1e-9)
+    }
+
+    /** songs needed for a run to count as listening to the album */
     fun listenSongs(songs: Int) = maxOf(3, ceil(songs * 0.6).toInt())
 
-    /**
-     * listened to as an album: a session in which at least 60 % of its songs (at least 3) came up.
-     * A shuffled mix hardly ever does that.
-     */
-    fun listens(evs: List<Ev>, songs: Int): List<Long> =
-        sessions(evs).filter { s -> s.map { it.songId }.distinct().size >= listenSongs(songs) }.map { it.first().date }
+    /** listened to as an album: a run (in order) in which at least 60 % of its songs (at least 3) came up */
+    fun isListen(run: List<Ev>, songs: Int) = run.map { it.songId }.distinct().size >= listenSongs(songs)
 
     // ------------------------------------------------------------------ ranking (§10.2 for albums)
 
@@ -262,10 +310,10 @@ object Albums {
             out.add(Proposal(title, note, pick))
         }
 
-        // 1. started lately and left before the end
+        // 1. started lately (in track order) and left before the end
         run {
             val c = albums.mapNotNull { a ->
-                val last = sessions(a.events).lastOrNull() ?: return@mapNotNull null
+                val last = a.runs.lastOrNull() ?: return@mapNotNull null
                 val heard = last.map { it.songId }.distinct().size
                 val end = last.last().date
                 if (now - end > 10 * DAY || now - end < HOUR || heard < 3 || heard >= a.songs * 0.75) return@mapNotNull null
